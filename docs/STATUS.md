@@ -33,7 +33,7 @@ Not verified by this session: Windows toast/Discord notification delivery, telem
 - All actions must follow: validate -> permission -> approval (when required) -> execute -> verify -> log. LLMs and Agents do not grant permissions or approve actions.
 - **Skills (current implementation):** Skills are local Python extensions running in the same process as MasterControl. They are not an OS sandbox; capability declarations are permission metadata, not isolation. Skills remain opt-in. The Hybrid model (Markdown-only Instruction Skills and Markdown + TOML + Python Action Skills) is planned for Phase 4.6; it is not implemented yet. SKILL.md must never grant permissions or bypass the existing Security Core.
 - **Phase 5 AI groundwork (PR #33 merged; CI verified):** the repository now has an AI Provider protocol, deterministic MockProvider, configuration-only stubs for Groq/Gemini/GitHub Models, ProviderRouter, strict Pydantic ActionProposal validation, Core-owned Skill proposal submission, and default private-field redaction. The provider stubs do not make API/network requests. Live provider clients, Budget Manager, completed L0–L3 routing, and AI Debate remain unimplemented. Provider terms, support, and quotas must be checked when implementation begins. Local LLM is not the default; any local option remains optional and off during gaming.
-- **OpenClaw** is a conditional Agent Runtime candidate for Phase 6, not the security authority and not a required dependency. Integration is blocked until the OpenClaw Decision Gate in the master plan is passed. Read-only evaluation does not authorize action tools.
+- **OpenClaw** is the first candidate for the daily interface and task routing, subject to the Phase 6 decision gate in the master plan (§6.3). No integration or action tools are approved. MasterControl retains permission and execution authority.
 - **Discord** is a communication and approval channel planned separately in Phase 7; it is not the Agent Runtime. Existing notification checks in Phase 1 do not mean the planned command/approval bot is complete.
 - BIOS-based Auto-Boot was dropped. Morning SITREP belongs to the planned Proactive Intelligence work in Phase 8; it is not recorded here as a completed feature.
 - Gaming Lock, Gaming Mode 2.0, and Auto-Wingman were consolidated into the existing Mode Engine. Do not add any control of fans/MSI Center or interaction with game/anti-cheat processes.
@@ -55,7 +55,11 @@ Not verified by this session: Windows toast/Discord notification delivery, telem
 | 9 | The Grid Desktop Experience: tray, hotkey/overlay, Notification Center, privacy/provider/budget/agent controls, file intelligence | Planned |
 | 10 | Ecosystem & Maintenance: versioning, compatibility, extension review, backup, recovery, and maintenance | Planned |
 
-The immediate priority remains completing the pending owner-PC security/reliability checks for Phase 4.5 and the relevant Phase 1–4 checks below. After that, the next feature milestone is Phase 4.6 (Hybrid Skill Engine). Phase 5 has only the groundwork described above; live Provider clients, Budget Manager, full L0–L3 routing, and AI Debate must not be reported as implemented until their code and verification evidence exist.
+### Revised delivery order (2026-12-25, planning only)
+
+Phase numbers track historical scope. Follow [the daily assistant roadmap](THE_GRID_MASTER_PLAN.md) §7 for delivery. Finish the Phase 4.5 owner-PC gate and relevant Phase 1–4 checks first. Preserve and review any unpublished patches separately. Defer general-purpose Phase 4.6–4.7 expansion and custom orchestration pending a reuse assessment.
+
+Evaluate OpenClaw and FreeLLMAPI in isolation, then target a read-only Classroom daily briefing without a paid subscription. The proposed MEDIUM/HIGH two-model review plus explicit owner approval is **not implemented**. Keep such actions disabled on new channels until verified. CRITICAL remains denied. No change to implementation or verification status.
 
 ## Remaining real-machine checks
 
