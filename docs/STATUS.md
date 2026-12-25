@@ -21,6 +21,19 @@ Confirmed on the owner's PC:
 
 Not verified by this session: Windows toast/Discord notification delivery, telemetry accuracy against Task Manager/NVIDIA tools, process close/restore, alert scheduler and reminders, gaming/focus modes, existing-database v3→v4 data preservation, full Skill enable/run/disable behavior, file-path/reparse protections, MEDIUM+ approval behavior, audit filters, config backup/restore, and failure recovery. Do not mark the relevant phases fully VERIFIED from this partial pass.
 
+## Owner-PC Windows verification log — 2026-12-25
+Commit `fdad968`, run by an AI agent in the owner's editor. The owner answered yes to the three visual checks.
+
+Confirmed on the owner's PC:
+- `ruff check .` passed. `pytest -q`: 174 passed, 4 skipped.
+- The dashboard listened on `127.0.0.1:8501` only.
+- Old tasks remained after the schema v5 upgrade, and all four pages opened.
+- `add task ทดสอบ due ...` saved a deadline about one hour ahead.
+- The scheduler kept running for about 94 seconds, and the owner saw a Windows notification.
+- Without `DISCORD_WEBHOOK_URL`, the scheduler logged the failed channel and continued.
+
+Not tested in this pass: approvals, Gaming and Focus Mode, restore, Discord delivery, a second scheduler, start with Windows, the morning brief, Classroom, message notices, and OpenClaw. Headings below stay UNVERIFIED until all their checks are done.
+
 ## Security and reliability fixes, round 1 (UNVERIFIED on Windows)
 
 Tested with mocks only. Owner-PC checks are listed below.
@@ -33,7 +46,7 @@ Tested with mocks only. Owner-PC checks are listed below.
 
 Round 2 below closes the gaps that this round left open.
 
-- [ ] Run `python -m streamlit run app/dashboard.py` without an address option; confirm port 8501 listens on `127.0.0.1` only.
+- [x] Run `python -m streamlit run app/dashboard.py` without an address option; confirm port 8501 listens on `127.0.0.1` only.
 - [ ] With only an empty Notepad open, request gaming mode; confirm Notepad is listed, stays open before approval, and closes after approval.
 - [ ] Confirm the same approval cannot run a second time.
 
@@ -50,7 +63,8 @@ Tested with mocks. The today page and a second scheduler process were also tried
 
 The scheduler starts with Windows only after `python -m core.startup on`. No reminder is sent while the PC is off or asleep.
 
-- [ ] Start `python -m core.scheduler`, add a task due in one hour, and confirm a Windows toast and a Discord message on the phone.
+- [x] Start `python -m core.scheduler`, add a task due in one hour, and confirm a Windows toast.
+- [ ] Set `DISCORD_WEBHOOK_URL` and confirm the same reminder reaches the phone.
 - [ ] Start a second scheduler; confirm it exits and says one is already running.
 - [ ] After OpenClaw is installed as a background service, confirm Gaming Mode stops it, RAM is freed, and restore brings it back.
 
@@ -65,7 +79,7 @@ This is the last part of the first release (master plan §7.1). It was tested wi
 - `python -m core.startup on` starts the reminders at Windows sign-in; `off` stops that.
 - Fixed: a failed Discord message stored the webhook URL in the database and the log. An owner who saw Discord failures before this fix should create a new webhook.
 
-- [ ] Back up `data/mastercontrol.db`, start the dashboard, and confirm old tasks remain after the v5 upgrade.
+- [x] Back up `data/mastercontrol.db`, start the dashboard, and confirm old tasks remain after the v5 upgrade.
 - [ ] Connect the school account and compare titles, Thai deadlines, and status with Classroom.
 - [ ] Run `python -m core.startup on`, sign in to Windows again, and confirm the today page shows no reminder warning.
 - [ ] Confirm the morning brief arrives in Windows and Discord.
