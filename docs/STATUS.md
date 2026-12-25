@@ -66,7 +66,7 @@ The scheduler starts with Windows only after `python -m core.startup on`. No rem
 - [x] Start `python -m core.scheduler`, add a task due in one hour, and confirm a Windows toast.
 - [ ] Set `DISCORD_WEBHOOK_URL` and confirm the same reminder reaches the phone.
 - [ ] Start a second scheduler; confirm it exits and says one is already running.
-- [ ] After OpenClaw is installed as a background service, confirm Gaming Mode stops it, RAM is freed, and restore brings it back.
+- [ ] `[openclaw]` is set on the owner's PC, and a dry-run plan included OpenClaw. Confirm Gaming Mode stops it, RAM is freed, and restore brings it back.
 
 ## Classroom and morning brief, round 3 (UNVERIFIED on Windows)
 
@@ -81,12 +81,14 @@ This is the last part of the first release (master plan §7.1). It was tested wi
 
 - [x] Back up `data/mastercontrol.db`, start the dashboard, and confirm old tasks remain after the v5 upgrade.
 - [ ] Connect the school account and compare titles, Thai deadlines, and status with Classroom.
-- [ ] Run `python -m core.startup on`, sign in to Windows again, and confirm the today page shows no reminder warning.
+- [ ] `python -m core.startup on` was run on the owner's PC on 2026-12-25. Sign in to Windows again and confirm the today page shows no reminder warning.
 - [ ] Confirm the morning brief arrives in Windows and Discord.
 
-## Urgent message notices, trial (UNVERIFIED on the owner's PC)
+## Urgent message notices, trial (UNVERIFIED with LINE and Instagram)
 
-`core/message_watch.py` reads the notifications that Windows is showing and announces urgent ones from the apps in `[messages]`. It is off by default and needs `requirements-messages.txt`. It never stores or sends message text. Microsoft documents this Windows feature for packaged apps only, so it may not work here. Setup and limits: [MESSAGES.md](MESSAGES.md).
+`core/message_watch.py` reads the notifications that Windows is showing and announces urgent ones from the apps in `[messages]`. It is off by default and needs `requirements-messages.txt`. It never stores or sends message text. Microsoft documents this Windows feature for packaged apps only. Setup and limits: [MESSAGES.md](MESSAGES.md).
+
+On 2026-12-25 the packages were installed on the owner's PC, and `python -m core.message_watch` read 25 notifications with sender and text from most apps, including Discord. No LINE or Instagram notification was present. `[messages]` is now on there.
 
 - [ ] With a LINE notification on screen, run `python -m core.message_watch` and confirm it lists LINE with a readable sender and message.
 - [ ] Enable `[messages]`, receive a LINE message with “ด่วน”, and confirm one notice within about a minute. Repeat with Instagram.
@@ -102,7 +104,22 @@ The single long page is now four Thai pages: today, machine, approvals, and syst
 
 `core/mcp_server.py` gives OpenClaw four read-only tools. The locked example config and the test evidence are in [OPENCLAW.md](OPENCLAW.md). The §6.3 gate is PARTIAL: read-only use is proven only on Linux with a fake model. No action tools exist.
 
-- [ ] On the owner's PC, validate the locked config, probe the connector, and confirm a request to run a command is refused.
+Owner-PC check, 2026-12-25, OpenClaw 2026.9.8 (installed earlier through npm, with the owner's own approval plugin and Telegram):
+
+- The connector was added to the existing config after a backup. `config validate` passed with one old plugin warning, and `mcp probe` listed 4 tools.
+- The Gateway listened only on `127.0.0.1`, and Telegram stayed connected.
+- The Gateway restarted, and Telegram and the approval plugin came back. Shortly after the start it used about 520 MB of RAM.
+- The tools offered to the model were `gateway`, `presence`, `session_status`, and the plugin's `run_command`. The built-in shell and file tools were off.
+- The owner's plugin now asks before every read outside its sandbox and before reading the clipboard, environment variables, or event logs. Its offline self-test passed 20 of 20 checks. The change takes effect at the next Gateway restart. Real approval through Telegram is not tested.
+- No model has read MasterControl data on this PC yet.
+
+`scripts/connect_freellmapi.py` switches the bot from a local model to FreeLLMAPI. It was tested end to end on Linux with OpenClaw 2026.9.8 and a fake FreeLLMAPI service, not with the real one.
+
+- [ ] Run `python scripts/connect_freellmapi.py` and confirm the task count matches the dashboard.
+
+- [ ] Ask for open tasks in Telegram and compare the answer with the dashboard.
+- [ ] In Telegram, approve one harmless command and deny another; confirm that only the approved one ran.
+- [ ] Confirm a request to use the built-in command tool is refused.
 - [ ] Measure OpenClaw CPU and RAM use on Windows. On Linux it used about 1.1 GB of RAM while idle, so it must not stay on during games.
 
 ## CI

@@ -32,7 +32,25 @@ openclaw mcp probe mastercontrol
 openclaw security audit
 ```
 
-`mcp probe` works only while the Gateway is stopped.
+On OpenClaw 2026.12.20 (Linux), `mcp probe` worked only while the Gateway was stopped. On 2026.9.8 (the owner's PC), it also worked while the Gateway was running.
+
+### The owner's existing setup
+
+The owner's PC has OpenClaw 2026.9.8 with Telegram and an approval plugin that adds its own `run_command` tool. Do not apply the whole example there: its `gatewayPolicy.allow` list leaves out `run_command`, and the 2026.9.8 docs do not mention `gatewayPolicy`. Only the `mcp.servers.mastercontrol` entry was added, with `mastercontrol__*` next to `run_command` in `tools.alsoAllow`. The built-in shell and file tools were already denied.
+
+Known limits of that setup:
+
+- `run_command` does not go through MasterControl permissions or its audit log.
+- Only the date, the current folder, and plain file or folder reads inside its sandbox run without approval. Before 2026-12-25, reads elsewhere, the clipboard, and environment variables also ran without asking.
+
+### Use FreeLLMAPI instead of a local model
+
+A local model holds RAM and GPU memory while the PC is in use. [FreeLLMAPI](https://freellmapi.co) runs on the PC and forwards requests to free cloud services. **Chat text, task lists, and tool results then leave the PC.** Enable only providers whose data terms are acceptable. Google's free Gemini tier, for example, uses content to improve its products.
+
+1. Open FreeLLMAPI and copy the Unified API key from its Keys page.
+2. Run `python scripts/connect_freellmapi.py`. Add `--port` if the app does not use 3001. The key is typed into a hidden prompt.
+
+The script checks the key, backs up `openclaw.json`, saves the key in OpenClaw's own key store, changes the model, restarts the Gateway, and asks one test question. It keeps the local model selectable. It turns off tool search, which costs extra requests, and removes the `gateway` administration tool from the bot. To undo it, copy the `openclaw.json.pre-freellmapi-*` backup over `openclaw.json` and restart the Gateway.
 
 `gatewayPolicy` does not limit native Codex tools or programs that a CLI harness runs. During the trial, use only a normal API model provider. Do not enable Windows node mode, extra plugins, or chat channels.
 
@@ -47,6 +65,8 @@ port = 18789
 ```
 
 After approval, Gaming Mode runs `openclaw gateway stop --force` and checks that the port closed. Restoring the session starts the service again. MasterControl never kills `node.exe`, because other programs use it. This is untested with a real service, and a Gateway installed by Windows Hub may not respond to these commands.
+
+This does not stop a local model server such as Ollama, which can hold GPU memory. Stop it separately before a game.
 
 While OpenClaw is stopped, `python -m core.scheduler` still sends reminders to Windows and Discord.
 
