@@ -188,8 +188,43 @@ def test_skill_stops_when_another_caller_claims_the_approval_first(tmp_path, mon
     monkeypatch.setattr(skills, "claim_approval", racing_claim)
     result = first.execute_action(prepared, approval_id)
     assert result["message"] == "Approval expired or was already used"
-    runs = [len(registry._loaded["once"][1].RUNS) for registry in registries]
-    assert runs == [0, 1]
+    assert first._loaded["once"][1] is None
+    assert len(second._loaded["once"][1].RUNS) == 1
+
+
+def test_skill_code_is_not_imported_until_an_approved_run_starts(tmp_path):
+    marker = tmp_path / "imported.txt"
+    source = f"""
+from pathlib import Path
+Path({str(marker)!r}).write_text("imported", encoding="utf-8")
+
+def run(action_id, params):
+    return {{"ok": True, "message": "ok"}}
+
+def verify(action_id, params, result):
+    return True
+"""
+    make_skill(tmp_path / "skills", "late", risk="MEDIUM", body=source)
+    db = tmp_path / "db.sqlite"
+    registry = SkillRegistry(tmp_path / "skills", tmp_path / "skills.toml", db)
+    assert registry.enable("late")["ok"] is True
+    registry.list_skills()
+    prepared = registry.prepare_action("late", "go", {"value": "x"})
+    approval_id = create_approval(prepared.action_key, prepared.approval_details(), "MEDIUM", db)
+    assert registry.execute_action(prepared)["ok"] is False
+    assert registry.execute_action(prepared, approval_id)["ok"] is False
+    assert not marker.exists()
+    approve(approval_id, db_path=db)
+    assert registry.execute_action(prepared, approval_id)["ok"] is True
+    assert marker.exists()
+
+
+def test_skill_without_verify_cannot_be_enabled(tmp_path):
+    make_skill(tmp_path / "skills", "half", body="def run(action_id, params):\n    return None\n")
+    registry = SkillRegistry(tmp_path / "skills", tmp_path / "skills.toml", tmp_path / "db.sqlite")
+    result = registry.enable("half")
+    assert result["ok"] is False
+    assert "verify" in result["message"]
 
 
 def test_skill_exception_is_caught_and_logged(tmp_path):

@@ -24,7 +24,7 @@ filename = "str"
 
 Parameter types supported by the framework are `str`, `int`, `float`, and `bool`. All declared parameters are required; undeclared fields are rejected.
 
-The Python module must provide `run(action_id, params)` and `verify(action_id, params, result)`. Return a mapping with `ok`, `message`, and `verified`. The framework validates the mapping and calls verification separately.
+The Python module must provide `run(action_id, params)` and `verify(action_id, params, result)`. Return a mapping with `ok`, `message`, and `verified`. The framework validates the mapping and calls verification separately. Define both with `def` at the top level of `skill.py`: enabling a Skill checks this without running the file. Skill code is imported only when an authorised action starts.
 
 ## Risk floors
 

@@ -1,5 +1,4 @@
 # ทดสอบ Brain Dump Skill ด้วยไฟล์และฐานข้อมูลจำลอง
-import sys
 from pathlib import Path
 
 import pytest
@@ -22,9 +21,8 @@ def make_registry(tmp_path: Path, monkeypatch, *, enabled=True):
         config_path=config,
         db_path=tmp_path / "db.sqlite",
     )
-    module = sys.modules.get("mastercontrol_skill_brain_dump")
+    module = registry._module("brain_dump") if enabled else None
     if enabled:
-        assert module is not None
         data_root = tmp_path / "data"
         monkeypatch.setattr(module, "DATA_ROOT", data_root)
         monkeypatch.setattr(module, "BRAIN_DUMP_ROOT", data_root / "brain_dump")

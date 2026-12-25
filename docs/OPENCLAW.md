@@ -36,6 +36,20 @@ openclaw security audit
 
 `gatewayPolicy` does not limit native Codex tools or programs that a CLI harness runs. During the trial, use only a normal API model provider. Do not enable Windows node mode, extra plugins, or chat channels.
 
+## Stop OpenClaw while gaming
+
+Run the Gateway as a background service (`openclaw gateway install`). Then add this to `config/modes.toml` with the real path from `where.exe openclaw`:
+
+```toml
+[openclaw]
+command = "C:\\Users\\YOUR_NAME\\AppData\\Roaming\\npm\\openclaw.cmd"
+port = 18789
+```
+
+After approval, Gaming Mode runs `openclaw gateway stop --force` and checks that the port closed. Restoring the session starts the service again. MasterControl never kills `node.exe`, because other programs use it. This is untested with a real service, and a Gateway installed by Windows Hub may not respond to these commands.
+
+While OpenClaw is stopped, `python -m core.scheduler` still sends reminders to Windows and Discord.
+
 ## Decision gate (master plan §6.3): PARTIAL
 
 Tested on 2026-12-25 with OpenClaw 2026.12.20 on Linux, sample data, and a scripted fake model:
@@ -72,6 +86,6 @@ Rules for a real version:
 
 Open problems:
 
-- The Gateway used about 1.1 GB of RAM while idle on Linux with only three plugins loaded, and about 1.7 GB or more just after startup. This breaks the near-zero rule while gaming, so the Gateway must stop during games or run on another device.
+- The Gateway used about 1.1 GB of RAM while idle on Linux with only three plugins loaded, and about 1.7 GB or more just after startup. This breaks the near-zero rule while gaming, so the Gateway must stop during games. The owner has no second computer, so Gaming Mode stops it (see below).
 - Phones and tablets work only while the Gateway host is on.
 - Not tested: the Android app, Samsung devices, Tailscale, request expiry, and any attempt to steal the proof key.

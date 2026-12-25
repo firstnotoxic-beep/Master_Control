@@ -12,6 +12,12 @@ import psutil
 
 from core.approval import claim_approval
 from core.db import DEFAULT_DB_PATH, execute, fetch_one, init_db
+from core.openclaw_service import (
+    DEFAULT_PORT,
+    is_listening,
+    start_gateway,
+    stop_gateway,
+)
 from core.permissions import risk_for_action
 
 LOGGER = logging.getLogger(__name__)
@@ -83,7 +89,22 @@ def _load_config(config_path: str | Path = DEFAULT_CONFIG_PATH) -> dict[str, Any
             if any(fnmatch.fnmatchcase(item.lower(), pattern.lower()) for pattern in protected):
                 LOGGER.warning("protected wins over closeable: %s", item)
     config["protected"] = protected
+    config["openclaw"] = _openclaw_config(config.get("openclaw"))
     return config
+
+
+def _openclaw_config(section: Any) -> dict[str, Any] | None:
+    if section is None:
+        return None
+    if not isinstance(section, dict) or not isinstance(section.get("command"), str):
+        raise ModeConfigError("[openclaw] ต้องมี command")
+    command = Path(section["command"])
+    if not command.is_absolute() or command.name.lower() not in {"openclaw.cmd", "openclaw.exe"}:
+        raise ModeConfigError("openclaw command ต้องเป็น absolute path ของ openclaw.cmd หรือ openclaw.exe")
+    port = section.get("port", DEFAULT_PORT)
+    if type(port) is not int or not 1 <= port <= 65535:
+        raise ModeConfigError("openclaw port ต้องเป็นเลข 1-65535")
+    return {"command": str(command), "port": port}
 
 
 def _restore_path(mode: dict[str, Any], process_name: str) -> str | None:
@@ -151,8 +172,12 @@ def plan_mode(
             )
         except (psutil.Error, AttributeError, KeyError):
             skipped.append({"pid": getattr(process, "pid", None), "reason": "access_denied"})
+    openclaw = config["openclaw"] if name.lower() == "gaming" else None
+    if openclaw and not is_listening(openclaw["port"]):
+        openclaw = None
     return {
         "mode": name.lower(),
+        "openclaw": openclaw,
         "protected": config["protected"],
         "close": candidates,
         "skipped": skipped,
@@ -234,6 +259,11 @@ def apply_mode(plan: dict[str, Any], db_path: str | Path = DEFAULT_DB_PATH) -> d
         for item, result in zip(plan.get("close", []), results)
         if result["status"] == "closed"
     ]
+    if openclaw := plan.get("openclaw"):
+        stopped = stop_gateway(openclaw["command"], openclaw["port"])
+        results.append({"name": "OpenClaw", "status": "closed" if stopped else "still running"})
+        if stopped:
+            closed.append({"name": "OpenClaw", "openclaw": openclaw})
     session_id = execute(
         "INSERT INTO mode_sessions (mode_name, closed_processes, status) VALUES (?, ?, ?)",
         (plan["mode"], json.dumps(closed), "completed"),
@@ -248,16 +278,52 @@ def apply_mode(plan: dict[str, Any], db_path: str | Path = DEFAULT_DB_PATH) -> d
     return {"ok": True, "session_id": session_id, "results": results}
 
 
-def restore_mode(session_id: int, db_path: str | Path = DEFAULT_DB_PATH) -> dict[str, Any]:
+def _claim_restore(approval_id: int, db_path: str | Path) -> tuple[int, int] | None:
+    row = fetch_one(
+        """
+        SELECT action_log.details FROM approvals
+        JOIN action_log ON action_log.id = approvals.action_log_id
+        WHERE approvals.id = ?
+        """,
+        (approval_id,),
+        db_path,
+    )
+    try:
+        session_id = int(json.loads(row["details"])["session_id"]) if row else None
+    except (KeyError, TypeError, ValueError):
+        return None
+    if session_id is None:
+        return None
+    log_id = claim_approval(
+        approval_id,
+        "restore_mode",
+        risk_for_action("restore_mode").value,
+        row["details"],
+        row["details"],
+        "mode_engine",
+        db_path,
+    )
+    return None if log_id is None else (log_id, session_id)
+
+
+def restore_mode(approval_id: int, db_path: str | Path = DEFAULT_DB_PATH) -> dict[str, Any]:
+    """Reopen what one mode session closed; each approval works once."""
     init_db(db_path)
+    claimed = _claim_restore(approval_id, db_path)
+    if claimed is None:
+        return {"ok": False, "message": "ต้องมี approval ที่อนุมัติแล้วและยังไม่ถูกใช้", "results": []}
+    log_id, session_id = claimed
     row = fetch_one("SELECT * FROM mode_sessions WHERE id = ?", (session_id,), db_path)
-    if row is None:
-        return {"ok": False, "message": "ไม่พบ mode session", "results": []}
     results = []
-    for item in json.loads(row["closed_processes"]):
-        path = item.get("restore_path")
+    for item in json.loads(row["closed_processes"]) if row else []:
         result = {"name": item["name"], "status": "not restored", "reason": ""}
-        if not path:
+        path = item.get("restore_path")
+        if openclaw := item.get("openclaw"):
+            if start_gateway(openclaw["command"], openclaw["port"]):
+                result["status"] = "running"
+            else:
+                result["reason"] = "สั่งเปิดแล้ว แต่ยังไม่ตอบ"
+        elif not path:
             result["reason"] = "ไม่มี restore_path"
         elif not Path(path).exists():
             result["reason"] = "ไม่พบไฟล์ restore_path"
@@ -269,8 +335,14 @@ def restore_mode(session_id: int, db_path: str | Path = DEFAULT_DB_PATH) -> dict
                 result["reason"] = str(error)
         results.append(result)
     execute(
-        "INSERT INTO action_log (action, details, risk_level, status) VALUES (?, ?, ?, ?)",
-        ("restore_mode", json.dumps({"session_id": session_id, "results": results}), "MEDIUM", "completed"),
+        "UPDATE action_log SET status = ?, details = ? WHERE id = ?",
+        (
+            "completed" if row else "failed",
+            json.dumps({"session_id": session_id, "results": results}, ensure_ascii=False),
+            log_id,
+        ),
         db_path,
     )
+    if row is None:
+        return {"ok": False, "message": "ไม่พบ mode session", "results": []}
     return {"ok": True, "session_id": session_id, "results": results}

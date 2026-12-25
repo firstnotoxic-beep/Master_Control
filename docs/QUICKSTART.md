@@ -23,6 +23,14 @@ python -m streamlit run app/dashboard.py
 
 The database is `data/mastercontrol.db` (schema v4). The dashboard has four pages: วันนี้ (commands, tasks, alerts), เครื่อง (telemetry and modes), อนุมัติ (pending approvals), and ระบบ (Skills, config backups, and history).
 
+Open a second PowerShell window for reminders, and keep it open:
+
+```powershell
+python -m core.scheduler
+```
+
+It reminds you about tasks with a deadline. Add one on the วันนี้ page, or run `python -m core.cli "add task Physics homework due 2026-12-30 18:00"`. For reminders on your phone, set `DISCORD_WEBHOOK_URL` in `.env`.
+
 ## 3. Skill CLI
 
 The CLI delegates to the existing `core.commands.handle_command` flow:

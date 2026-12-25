@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+from datetime import datetime
 from pathlib import Path
 
 from core.alerts import AlertEngine, set_alert_setting
@@ -9,6 +10,7 @@ from core.approval import create_approval
 from core.db import DEFAULT_DB_PATH, execute, fetch_all, init_db
 from core.modes import ModeConfigError, plan_mode
 from core.permissions import requires_approval, risk_for_action
+from core.tasks import add_task, complete_task, due_soon, parse_task
 
 
 def handle_command(
@@ -62,7 +64,7 @@ def handle_command(
         action, details = "help", "แสดงคำสั่งที่รองรับ"
         result["message"] = (
             "status, alerts status, snooze <alert_id> <15|30|60>, ack <alert_id>, "
-            "vacation on/off, skip bedtime, add task <รายละเอียด>, list tasks, gaming mode, "
+            "vacation on/off, skip bedtime, add task <รายละเอียด> [due YYYY-MM-DD HH:MM], done task <id>, list tasks, gaming mode, "
             "focus mode, mode status, restore mode [session_id], top processes, skills, "
             "skill enable NAME, run task_list.add {\"description\":\"...\"}, "
             "run task_list.list {}, run task_list.done {\"task_id\":1}, "
@@ -77,12 +79,26 @@ def handle_command(
         action, details = "add_task", raw[9:].strip()
         if not details:
             return {"ok": False, "action": action, "message": "กรุณาระบุรายละเอียด task"}
-        execute("INSERT INTO tasks (description) VALUES (?)", (details,), db_path)
-        result["message"] = f"เพิ่ม task แล้ว: {details}"
+        try:
+            description, due_at = parse_task(details, datetime.now())
+        except ValueError as error:
+            return {"ok": False, "action": action, "message": str(error)}
+        add_task(description, due_at, db_path)
+        result["message"] = f"เพิ่ม task แล้ว: {description}"
+        if due_at:
+            result["message"] += f" (ส่ง {due_at[:16].replace('T', ' ')})"
+    elif lowered.startswith("done task "):
+        action, details = "done_task", lowered[10:].strip()
+        if not details.isdecimal():
+            return {"ok": False, "action": action, "message": "ใช้ done task <id>"}
+        description = complete_task(int(details), db_path)
+        if description is None:
+            return {"ok": False, "action": action, "message": "ไม่พบงานนี้"}
+        result["message"] = f"เสร็จแล้ว: {description}"
     elif lowered == "list tasks":
         action, details = "list_tasks", "แสดงรายการ task"
         tasks = fetch_all(
-            "SELECT id, description, status, created_at FROM tasks ORDER BY id DESC",
+            "SELECT id, description, status, due_at, created_at FROM tasks ORDER BY id DESC",
             db_path=db_path,
         )
         result["tasks"] = [dict(task) for task in tasks]
@@ -104,6 +120,8 @@ def handle_command(
             plan = plan_mode(mode_name)
         except ModeConfigError as error:
             return {"ok": False, "action": action, "message": str(error)}
+        if mode_name == "gaming":
+            plan["due_soon"] = due_soon(datetime.now(), db_path=db_path)
         details = json.dumps(plan, ensure_ascii=False)
         approval_id = create_approval(action, details, risk_for_action(action).value, db_path)
         plan["approval_id"] = approval_id

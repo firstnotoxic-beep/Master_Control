@@ -161,6 +161,29 @@ def test_config_backup_restore_requires_high_approval_and_saves_rollback(tmp_pat
     assert set(rollback_files) == {"skills.toml"}
     assert rollback_files["skills.toml"]["content"] == "enabled = []\n"
 
+    log = "SELECT status, details FROM action_log WHERE action = 'config_restore'"
+    before = dict(fetch_one(log, db_path=database))
+    assert before["status"] == "completed"
+    (config_dir / "skills.toml").write_text("enabled = []\n", encoding="utf-8")
+    replayed = execute_approved_config_restore(approval_id, database, config_dir, backup_dir)
+    assert replayed["ok"] is False
+    assert (config_dir / "skills.toml").read_text(encoding="utf-8") == "enabled = []\n"
+    assert dict(fetch_one(log, db_path=database)) == before
+
+
+def test_config_restore_that_fails_is_logged_and_uses_up_the_approval(tmp_path):
+    config_dir = tmp_path / "config"
+    config_dir.mkdir()
+    (config_dir / "skills.toml").write_text("enabled = []\n", encoding="utf-8")
+    database = tmp_path / "db.sqlite"
+    backup_dir = tmp_path / "data" / "backups"
+    backup = create_config_backup(config_dir, backup_dir)
+    approval_id = request_config_restore(backup.name, database, backup_dir)
+    approve(approval_id, db_path=database)
+    backup.write_text("{broken", encoding="utf-8")
+    assert execute_approved_config_restore(approval_id, database, config_dir, backup_dir)["ok"] is False
+    assert fetch_one("SELECT status FROM action_log", db_path=database)["status"] == "failed"
+
 
 def test_config_restore_rejects_corrupt_backup_before_requesting_approval(tmp_path):
     config_dir = tmp_path / "config"

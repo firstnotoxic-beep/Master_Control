@@ -17,7 +17,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from core.approval import create_approval
+from core.approval import claim_approval, create_approval
 from core.db import DEFAULT_DB_PATH, execute, fetch_one
 
 CONFIG_ROOT = Path("config")
@@ -348,58 +348,49 @@ def execute_approved_config_restore(
 ) -> dict[str, Any]:
     row = fetch_one(
         """
-        SELECT approvals.status, action_log.status AS action_status,
-               action_log.action, action_log.details, action_log.risk_level
-        FROM approvals
+        SELECT action_log.details FROM approvals
         JOIN action_log ON action_log.id = approvals.action_log_id
         WHERE approvals.id = ?
         """,
         (approval_id,),
         db_path,
     )
-    if (
-        row is None
-        or row["status"] != "approved"
-        or row["action_status"] != "approved"
-        or row["action"] != "config_restore"
-        or row["risk_level"] != "HIGH"
-    ):
-        return {"ok": False, "message": "Config restore requires a matching HIGH approval"}
-
-    try:
-        details = json.loads(row["details"])
-        backup_name = details["backup_name"]
-        payload = _load_validated_backup(backup_name, Path(backup_dir))
-        execute(
-            """
-            UPDATE action_log SET status = 'started', actor = 'config_restore'
-            WHERE id = (SELECT action_log_id FROM approvals WHERE id = ?)
-            """,
-            (approval_id,),
+    log_id = None
+    if row is not None:
+        log_id = claim_approval(
+            approval_id,
+            "config_restore",
+            "HIGH",
+            row["details"],
+            row["details"],
+            "config_restore",
             db_path,
         )
+    if log_id is None:
+        return {"ok": False, "message": "Config restore requires an unused, matching HIGH approval"}
+
+    def finish(status: str, details: dict[str, Any]) -> None:
+        execute(
+            "UPDATE action_log SET status = ?, details = ? WHERE id = ?",
+            (status, json.dumps(details, sort_keys=True), log_id),
+            db_path,
+        )
+
+    try:
+        backup_name = json.loads(row["details"])["backup_name"]
+        payload = _load_validated_backup(backup_name, Path(backup_dir))
         rollback_path = _restore_validated_backup(
             payload,
             config_dir=Path(config_dir),
             backup_dir=Path(backup_dir),
         )
-        execute(
-            """
-            UPDATE action_log SET status = 'completed', details = ?
-            WHERE id = (SELECT action_log_id FROM approvals WHERE id = ?)
-            """,
-            (
-                json.dumps(
-                    {
-                        "backup_name": backup_name,
-                        "rollback_backup": rollback_path.name,
-                        "restored_files": sorted(payload["files"]),
-                    },
-                    sort_keys=True,
-                ),
-                approval_id,
-            ),
-            db_path,
+        finish(
+            "completed",
+            {
+                "backup_name": backup_name,
+                "rollback_backup": rollback_path.name,
+                "restored_files": sorted(payload["files"]),
+            },
         )
         return {
             "ok": True,
@@ -408,14 +399,7 @@ def execute_approved_config_restore(
         }
     except Exception as error:  # noqa: BLE001 - every restore failure must be logged fail-closed
         message = str(error)[:1000]
-        execute(
-            """
-            UPDATE action_log SET status = 'failed', details = ?
-            WHERE id = (SELECT action_log_id FROM approvals WHERE id = ?)
-            """,
-            (json.dumps({"error": message}), approval_id),
-            db_path,
-        )
+        finish("failed", {"error": message})
         return {"ok": False, "message": message}
 
 

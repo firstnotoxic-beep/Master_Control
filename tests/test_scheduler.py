@@ -1,0 +1,38 @@
+# ทดสอบว่าตัวเตือนรันได้ตัวเดียวและไม่ล้มเมื่อเกิดปัญหาชั่วคราว
+import sqlite3
+from threading import Event
+
+import pytest
+
+from core import scheduler
+
+
+def test_only_one_scheduler_runs_per_database(tmp_path):
+    db = tmp_path / "db.sqlite"
+    assert scheduler.is_scheduler_running(db) is False
+    with scheduler.scheduler_lock(db):
+        assert scheduler.is_scheduler_running(db) is True
+        with pytest.raises(scheduler.SchedulerAlreadyRunning):
+            scheduler.run_scheduler(db)
+        assert scheduler.is_scheduler_running(tmp_path / "other.sqlite") is False
+    assert scheduler.is_scheduler_running(db) is False
+
+
+def test_a_failed_check_does_not_stop_later_reminders(tmp_path, monkeypatch):
+    stop = Event()
+    checks = []
+
+    class FakeEngine:
+        def __init__(self, _db):
+            pass
+
+        def evaluate(self):
+            checks.append(1)
+            if len(checks) == 1:
+                raise sqlite3.OperationalError("database is locked")
+            stop.set()
+
+    monkeypatch.setattr(scheduler, "AlertEngine", FakeEngine)
+    monkeypatch.setattr(stop, "wait", lambda _seconds: None)
+    scheduler.run_scheduler(tmp_path / "db.sqlite", stop_event=stop)
+    assert len(checks) == 2

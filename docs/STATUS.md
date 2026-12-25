@@ -31,11 +31,28 @@ Tested with mocks only. Owner-PC checks are listed below.
 - Approvals not used within 24 hours of the decision expire. Refused attempts get a new log row and no longer overwrite the original result.
 - All of `data/` is gitignored.
 
-Known gaps: `restore_mode` does not check its approval inside the core, `config_restore` does not use the atomic claim yet, and Skill Python is still imported before approval.
+Round 2 below closes the gaps that this round left open.
 
 - [ ] Run `python -m streamlit run app/dashboard.py` without an address option; confirm port 8501 listens on `127.0.0.1` only.
 - [ ] With only an empty Notepad open, request gaming mode; confirm Notepad is listed, stays open before approval, and closes after approval.
 - [ ] Confirm the same approval cannot run a second time.
+
+## Reminders, gaming, and approval fixes, round 2 (UNVERIFIED on Windows)
+
+Tested with mocks. The today page and a second scheduler process were also tried for real on Linux.
+
+- Tasks accept a deadline: `add task TEXT due YYYY-MM-DD HH:MM`, or the form on the today page. `done task ID` finishes a task and closes its reminder.
+- Only one scheduler runs per database. A failed check is logged and tried again the next minute. The today page warns when no scheduler is running.
+- A Gaming Mode request lists tasks that are overdue or due within 24 hours.
+- Gaming Mode can stop OpenClaw with `openclaw gateway stop --force`, and restore starts it again. Success is reported only after the local port changes. It is off until `[openclaw]` is set in `config/modes.toml`.
+- Skill Python is imported only when an authorised action starts. Enabling a Skill checks its syntax and required functions without running it.
+- `restore_mode` and `config_restore` approvals work once.
+
+The scheduler does not start with Windows by itself. No reminder is sent while the PC is off or asleep.
+
+- [ ] Start `python -m core.scheduler`, add a task due in one hour, and confirm a Windows toast and a Discord message on the phone.
+- [ ] Start a second scheduler; confirm it exits and says one is already running.
+- [ ] After OpenClaw is installed as a background service, confirm Gaming Mode stops it, RAM is freed, and restore brings it back.
 
 ## Dashboard redesign (UNVERIFIED on Windows)
 

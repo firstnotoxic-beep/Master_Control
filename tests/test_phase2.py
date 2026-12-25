@@ -131,16 +131,82 @@ def test_apply_reports_survivor_without_killing_real_process(tmp_path, monkeypat
     assert result["results"][0]["status"] == "still running"
 
 
-def test_restore_reports_missing_restore_path(tmp_path):
-    db_path = tmp_path / "db.sqlite"
+def approved_restore(db_path, closed):
     init_db(db_path)
     session_id = execute(
         "INSERT INTO mode_sessions (mode_name, closed_processes, status) VALUES (?, ?, ?)",
-        ("gaming", '[{"name": "Notepad.exe", "restore_path": null}]', "completed"),
+        ("gaming", json.dumps(closed), "completed"),
         db_path,
     )
-    result = restore_mode(session_id, db_path)
+    approval_id = create_approval(
+        "restore_mode", json.dumps({"session_id": session_id}), "MEDIUM", db_path
+    )
+    approve(approval_id, db_path=db_path)
+    return approval_id
+
+
+def test_restore_reports_missing_restore_path(tmp_path):
+    db_path = tmp_path / "db.sqlite"
+    approval_id = approved_restore(db_path, [{"name": "Notepad.exe", "restore_path": None}])
+    result = restore_mode(approval_id, db_path)
     assert result["results"][0]["reason"] == "ไม่มี restore_path"
+
+
+def test_restore_needs_an_approval_and_launches_only_once(tmp_path, monkeypatch):
+    db_path = tmp_path / "db.sqlite"
+    program = tmp_path / "Notepad.exe"
+    program.write_text("", encoding="utf-8")
+    launched = []
+    monkeypatch.setattr("core.modes.subprocess.Popen", lambda args, shell: launched.append(args))
+    approval_id = approved_restore(db_path, [{"name": "Notepad.exe", "restore_path": str(program)}])
+    waiting = create_approval("restore_mode", '{"session_id": 1}', "MEDIUM", db_path)
+    assert restore_mode(waiting, db_path)["ok"] is False
+    assert restore_mode(approval_id, db_path)["ok"] is True
+    assert restore_mode(approval_id, db_path)["ok"] is False
+    assert launched == [[str(program)]]
+
+
+def openclaw_config(tmp_path, command):
+    config = write_config(tmp_path)
+    with config.open("a", encoding="utf-8") as handle:
+        handle.write(f"\n[openclaw]\ncommand = {json.dumps(command)}\n")
+    return config
+
+
+def test_gaming_mode_stops_openclaw_and_restore_starts_it(tmp_path, monkeypatch):
+    db_path = tmp_path / "db.sqlite"
+    command = str(tmp_path / "openclaw.cmd")
+    config = openclaw_config(tmp_path, command)
+    monkeypatch.setattr("core.modes.is_listening", lambda port: port == 18789)
+    calls = []
+    monkeypatch.setattr("core.modes.stop_gateway", lambda *args: calls.append(("stop", *args)) or True)
+    monkeypatch.setattr("core.modes.start_gateway", lambda *args: calls.append(("start", *args)) or True)
+
+    assert plan_mode("focus", config, lambda _: [])["openclaw"] is None
+    plan = plan_mode("gaming", config, lambda _: [])
+    assert calls == []
+    plan["approval_id"] = 1
+    create_approval("gaming_mode", json.dumps(plan), "MEDIUM", db_path)
+    approve(1, db_path=db_path)
+    assert apply_mode(plan, db_path)["results"] == [{"name": "OpenClaw", "status": "closed"}]
+
+    closed = json.loads(fetch_one("SELECT closed_processes FROM mode_sessions", db_path=db_path)[0])
+    result = restore_mode(approved_restore(db_path, closed), db_path)
+    assert result["results"][0]["status"] == "running"
+    assert calls == [("stop", command, 18789), ("start", command, 18789)]
+
+
+def test_gaming_mode_ignores_openclaw_when_it_is_not_running(tmp_path, monkeypatch):
+    monkeypatch.setattr("core.modes.is_listening", lambda _port: False)
+    config = openclaw_config(tmp_path, str(tmp_path / "openclaw.cmd"))
+    assert plan_mode("gaming", config, lambda _: [])["openclaw"] is None
+
+
+@pytest.mark.parametrize("name", ["openclaw.cmd", "evil.exe"])
+def test_openclaw_command_must_be_an_absolute_known_program(tmp_path, name):
+    command = name if name == "openclaw.cmd" else str(tmp_path / name)
+    with pytest.raises(ModeConfigError):
+        plan_mode("gaming", openclaw_config(tmp_path, command), lambda _: [])
 
 
 def test_missing_nvidia_smi_returns_none(monkeypatch):

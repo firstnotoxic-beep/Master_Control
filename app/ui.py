@@ -81,9 +81,15 @@ def describe_approval(action: str, details: str) -> tuple[str, list[str]]:
     if action in {"gaming_mode", "focus_mode"}:
         title = f"เปิด{MODE_LABELS[action.removesuffix('_mode')]}"
         close = data.get("close", [])
+        lines = [
+            f"มีงานใกล้กำหนด: {item['description']} (ส่ง {item['due_at'][:16].replace('T', ' ')})"
+            for item in data.get("due_soon", [])
+        ]
+        if data.get("openclaw"):
+            lines.append("หยุด OpenClaw: คุยกับ AI และสั่งงานจากมือถือไม่ได้จนกว่าจะเปิดคืน")
         if not close:
-            return title, ["ไม่พบโปรแกรมที่จะปิด"]
-        lines = [f"ปิด {item['name']} (PID {item['pid']})" for item in close]
+            return title, [*lines, "ไม่พบโปรแกรมที่จะปิด"]
+        lines += [f"ปิด {item['name']} (PID {item['pid']})" for item in close]
         lines.append("งานที่ยังไม่บันทึกในโปรแกรมเหล่านี้อาจหาย")
         missing = sorted({item["name"] for item in close if not item.get("restore_path")})
         if missing:
@@ -119,12 +125,12 @@ def summarize_restore_result(result: dict[str, Any]) -> tuple[bool, str]:
     items = result["results"]
     if not items:
         return True, "ไม่มีโปรแกรมที่ต้องเปิดคืน"
+    texts = {"launched": "สั่งเปิดแล้ว กรุณาตรวจว่าเปิดขึ้นจริง", "running": "เปิดแล้ว"}
     lines = [
-        f"{item['name']}: "
-        + ("สั่งเปิดแล้ว กรุณาตรวจว่าเปิดขึ้นจริง" if item["status"] == "launched" else f"เปิดไม่ได้ ({item['reason']})")
+        f"{item['name']}: " + texts.get(item["status"], f"เปิดไม่ได้ ({item.get('reason', '')})")
         for item in items
     ]
-    return all(item["status"] == "launched" for item in items), "\n".join(lines)
+    return all(item["status"] in texts for item in items), "\n".join(lines)
 
 
 def approve_and_run(item: Mapping[str, Any]) -> tuple[bool, str]:
@@ -137,8 +143,7 @@ def approve_and_run(item: Mapping[str, Any]) -> tuple[bool, str]:
     if action in {"gaming_mode", "focus_mode"}:
         return summarize_mode_result(apply_mode(json.loads(item["details"]), DEFAULT_DB_PATH))
     if action == "restore_mode":
-        session_id = json.loads(item["details"])["session_id"]
-        return summarize_restore_result(restore_mode(session_id, DEFAULT_DB_PATH))
+        return summarize_restore_result(restore_mode(item["id"], DEFAULT_DB_PATH))
     if action == "config_restore":
         result = execute_approved_config_restore(item["id"], DEFAULT_DB_PATH)
     elif action.startswith("skill."):

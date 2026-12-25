@@ -1,6 +1,7 @@
 # ทดสอบ dashboard ทั้ง 4 หน้าด้วยฐานข้อมูลชั่วคราว ไม่แตะโปรเซสจริง
 import json
 import shutil
+from datetime import date, timedelta
 from pathlib import Path
 
 import pytest
@@ -8,7 +9,8 @@ from streamlit.testing.v1 import AppTest
 
 from app import ui
 from core.approval import create_approval, pending
-from core.db import execute, fetch_one, init_db
+from core.db import DEFAULT_DB_PATH, execute, fetch_one, init_db
+from core.scheduler import scheduler_lock
 
 ROOT = Path(__file__).resolve().parents[1]
 PAGES = ["today", "machine", "approvals", "system"]
@@ -45,7 +47,25 @@ def test_pages_render_on_an_empty_database(app, name):
 def test_task_form_adds_a_task(app):
     next(item for item in app.text_input if item.label == "งานใหม่").input("อ่านหนังสือ")
     click(app, "เพิ่มงาน")
-    assert fetch_one("SELECT description FROM tasks")["description"] == "อ่านหนังสือ"
+    row = fetch_one("SELECT description, due_at FROM tasks")
+    assert (row["description"], row["due_at"]) == ("อ่านหนังสือ", None)
+    click(app, "เสร็จแล้ว")
+    assert fetch_one("SELECT status FROM tasks")["status"] == "done"
+
+
+def test_task_form_saves_the_deadline(app):
+    due = date.today() + timedelta(days=2)
+    next(item for item in app.text_input if item.label == "งานใหม่").input("ส่งรายงาน")
+    app.date_input[0].set_value(due)
+    click(app, "เพิ่มงาน")
+    assert fetch_one("SELECT due_at FROM tasks")["due_at"] == f"{due}T23:59:00"
+
+
+def test_today_warns_when_no_scheduler_is_running(app):
+    assert any("ตัวเตือนยังไม่ทำงาน" in item.value for item in app.warning)
+    with scheduler_lock(DEFAULT_DB_PATH):
+        app.run()
+        assert not app.warning
 
 
 def test_cpu_reading_measures_its_own_interval(app, monkeypatch):
@@ -129,3 +149,13 @@ def test_restore_result_does_not_claim_the_program_opened():
     )
     assert ok is True
     assert "กรุณาตรวจ" in message
+
+
+def test_gaming_request_shows_due_tasks_and_the_openclaw_stop():
+    _title, effects = ui.describe_approval("gaming_mode", json.dumps({
+        "close": [],
+        "openclaw": {"command": "x", "port": 1},
+        "due_soon": [{"description": "ส่งรายงาน", "due_at": "2026-12-25T18:00:00"}],
+    }))
+    assert "ส่งรายงาน (ส่ง 2026-12-25 18:00)" in effects[0]
+    assert "หยุด OpenClaw" in effects[1]

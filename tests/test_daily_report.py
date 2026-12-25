@@ -1,5 +1,4 @@
 # ทดสอบ Daily Report Skill ด้วยไฟล์และฐานข้อมูลจำลอง
-import sys
 from datetime import UTC, date, datetime
 from pathlib import Path
 
@@ -24,9 +23,8 @@ def make_registry(tmp_path: Path, monkeypatch, *, enabled=True):
         config_path=config,
         db_path=tmp_path / "registry.sqlite",
     )
-    module = sys.modules.get("mastercontrol_skill_daily_report")
+    module = registry._module("daily_report") if enabled else None
     if enabled:
-        assert module is not None
         data_root = tmp_path / "data"
         monkeypatch.setattr(module, "DATA_ROOT", data_root)
         monkeypatch.setattr(module, "TASKS_ROOT", data_root / "tasks")
