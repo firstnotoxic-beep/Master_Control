@@ -7,6 +7,11 @@ processes = [
   "nv*", "amd*", "MSI Center*", "Dragon Center*"
 ]
 
+# เอา # ออกเพื่อให้โหมดเล่นเกมหยุด OpenClaw ด้วย และใส่ path จริงของคุณ
+# [openclaw]
+# command = "C:\\Users\\YOUR_NAME\\AppData\\Roaming\\npm\\openclaw.cmd"
+# port = 18789
+
 [modes.gaming]
 closeable = ["Notepad.exe"]
 keep = []

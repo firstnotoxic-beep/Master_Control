@@ -62,7 +62,9 @@ def read_telemetry(limit: int = 5) -> dict[str, Any]:
     memory = psutil.virtual_memory()
     gpu = _gpu_info()
     return {
-        "cpu_percent": psutil.cpu_percent(interval=None),
+        # psutil keeps its previous reading per thread, and Streamlit uses a new
+        # thread for every run, so a call without an interval is meaningless.
+        "cpu_percent": psutil.cpu_percent(interval=0.2),
         "ram_used_mb": _memory_mb(memory.used),
         "ram_total_mb": _memory_mb(memory.total),
         "gpu_name": gpu["name"],

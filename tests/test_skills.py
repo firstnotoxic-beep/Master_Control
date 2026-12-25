@@ -5,10 +5,11 @@ from pathlib import Path
 
 import pytest
 
+from core import skills
 from core.approval import approve, create_approval
 from core.db import execute, fetch_one
 from core.permissions import RiskLevel, minimum_risk_for_capabilities
-from core.skills import SkillRegistry
+from core.skills import SkillRegistry, execute_approved_skill
 
 
 def make_skill(root: Path, name: str, *, risk="SAFE", capabilities=None, body=None):
@@ -133,6 +134,98 @@ def verify(action_id, params, result):
     rejected = registry.execute_action(prepared, approval_id)
     assert rejected["ok"] is False
     assert "Approved parameters do not match" in rejected["message"]
+
+
+def approved_skill(tmp_path):
+    root = tmp_path / "skills"
+    source = """
+RUNS = []
+
+def run(action_id, params):
+    RUNS.append(params.value)
+    return {"ok": True, "message": "ok", "verified": False}
+
+def verify(action_id, params, result):
+    return True
+"""
+    make_skill(root, "once", risk="MEDIUM", capabilities=["process_control"], body=source)
+    config = tmp_path / "skills.toml"
+    write_config(config, ["once"])
+    db = tmp_path / "db.sqlite"
+    registries = [SkillRegistry(root, config, db) for _ in range(2)]
+    prepared = registries[0].prepare_action("once", "go", {"value": "x"})
+    approval_id = create_approval(
+        prepared.action_key, prepared.approval_details(), prepared.risk.value, db
+    )
+    approve(approval_id, db_path=db)
+    return registries, prepared, approval_id, db
+
+
+def test_replayed_approval_is_refused_and_keeps_the_original_log(tmp_path):
+    registries, prepared, approval_id, db = approved_skill(tmp_path)
+    assert registries[0].execute_action(prepared, approval_id)["ok"] is True
+    before = dict(fetch_one("SELECT * FROM action_log WHERE id = 1", db_path=db))
+    assert before["status"] == "completed"
+    assert registries[1].execute_action(prepared, approval_id)["ok"] is False
+    assert execute_approved_skill(approval_id, db)["ok"] is False
+    assert dict(fetch_one("SELECT * FROM action_log WHERE id = 1", db_path=db)) == before
+    refused = fetch_one("SELECT details FROM action_log WHERE status = 'refused'", db_path=db)
+    assert json.loads(refused["details"])["approval_id"] == approval_id
+
+
+def test_skill_stops_when_another_caller_claims_the_approval_first(tmp_path, monkeypatch):
+    registries, prepared, approval_id, _db = approved_skill(tmp_path)
+    first, second = registries
+    real_claim = skills.claim_approval
+    claims = []
+
+    def racing_claim(*args):
+        claims.append(args)
+        if len(claims) == 1:
+            assert second.execute_action(prepared, approval_id)["ok"] is True
+        return real_claim(*args)
+
+    monkeypatch.setattr(skills, "claim_approval", racing_claim)
+    result = first.execute_action(prepared, approval_id)
+    assert result["message"] == "Approval expired or was already used"
+    assert first._loaded["once"][1] is None
+    assert len(second._loaded["once"][1].RUNS) == 1
+
+
+def test_skill_code_is_not_imported_until_an_approved_run_starts(tmp_path):
+    marker = tmp_path / "imported.txt"
+    source = f"""
+from pathlib import Path
+Path({str(marker)!r}).write_text("imported", encoding="utf-8")
+
+def run(action_id, params):
+    return {{"ok": True, "message": "ok"}}
+
+def verify(action_id, params, result):
+    return True
+"""
+    make_skill(tmp_path / "skills", "late", risk="MEDIUM", body=source)
+    db = tmp_path / "db.sqlite"
+    registry = SkillRegistry(tmp_path / "skills", tmp_path / "skills.toml", db)
+    assert registry.enable("late")["ok"] is True
+    registry.list_skills()
+    prepared = registry.prepare_action("late", "go", {"value": "x"})
+    approval_id = create_approval(prepared.action_key, prepared.approval_details(), "MEDIUM", db)
+    assert registry.execute_action(prepared)["ok"] is False
+    assert registry.execute_action(prepared, approval_id)["ok"] is False
+    assert not marker.exists()
+    approve(approval_id, db_path=db)
+    assert registry.execute_action(prepared, approval_id)["ok"] is True
+    assert marker.exists()
+
+
+def test_skill_without_verify_cannot_be_enabled(tmp_path):
+    make_skill(tmp_path / "skills", "half", body="def run(action_id, params):\n    return None\n")
+    registry = SkillRegistry(tmp_path / "skills", tmp_path / "skills.toml", tmp_path / "db.sqlite")
+    result = registry.enable("half")
+    assert result["ok"] is False
+    assert "verify" in result["message"]
+
 
 def test_skill_exception_is_caught_and_logged(tmp_path):
     root = tmp_path / "skills"

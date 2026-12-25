@@ -21,7 +21,19 @@ python -c "from core.db import init_db; init_db()"
 python -m streamlit run app/dashboard.py
 ```
 
-The database is `data/mastercontrol.db` (schema v4). The dashboard provides the command box, Skill controls, Pending Approvals, tasks, notifications, and action log.
+The database is `data/mastercontrol.db` (schema v5). The dashboard has four pages: วันนี้ (commands, tasks, alerts), เครื่อง (telemetry and modes), อนุมัติ (pending approvals), and ระบบ (Skills, config backups, and history).
+
+Open a second PowerShell window for reminders, and keep it open:
+
+```powershell
+python -m core.scheduler
+```
+
+It reminds you about tasks with a deadline. Add one on the วันนี้ page, or run `python -m core.cli "add task Physics homework due 2026-12-30 18:00"`. For reminders on your phone, set `DISCORD_WEBHOOK_URL` in `.env`.
+
+To start reminders without a window each time you sign in to Windows, run `python -m core.startup on`. To undo it, run `python -m core.startup off`.
+
+To import school work, follow [CLASSROOM.md](CLASSROOM.md).
 
 ## 3. Skill CLI
 
@@ -55,7 +67,7 @@ The built-in examples above are SAFE/LOW and normally need no approval. MEDIUM a
 python -m core.cli "test medium"
 ```
 
-Open the dashboard and use **Pending Approvals** to approve or cancel it. Approval-gated Skill actions are executed by the existing dashboard approval handler after approval.
+Open the **อนุมัติ** page of the dashboard to approve or cancel it. Approval-gated Skill actions are executed by the existing dashboard approval handler after approval.
 
 ## 5. Data folders and demo
 

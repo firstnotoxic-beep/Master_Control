@@ -1,5 +1,4 @@
 # ทดสอบ Task List Skill ด้วยไฟล์และฐานข้อมูลจำลอง
-import sys
 from pathlib import Path
 
 import pytest
@@ -22,9 +21,8 @@ def make_registry(tmp_path: Path, monkeypatch, *, enabled=True):
         config_path=config,
         db_path=tmp_path / "db.sqlite",
     )
-    module = sys.modules.get("mastercontrol_skill_task_list")
+    module = registry._module("task_list") if enabled else None
     if enabled:
-        assert module is not None
         monkeypatch.setattr(module, "TASKS_ROOT", tmp_path / "data" / "tasks")
     return registry, module, config
 

@@ -43,7 +43,9 @@ def send_notification(
                 db_path,
             )
         except (ImportError, OSError, RuntimeError, requests.RequestException) as error:
-            logger.error("%s notification failed: %s", channel, error)
+            # A request error contains the webhook URL, which is a secret.
+            reason = f"ส่งไม่สำเร็จ ({type(error).__name__})" if isinstance(error, requests.RequestException) else str(error)
+            logger.error("%s notification failed: %s", channel, reason)
             results[channel] = "failed"
             execute(
                 """
@@ -51,7 +53,7 @@ def send_notification(
                     (channel, level, title, message, status, error)
                 VALUES (?, ?, ?, ?, 'failed', ?)
                 """,
-                (channel, level.value, title, message, str(error)),
+                (channel, level.value, title, message, reason),
                 db_path,
             )
     return results

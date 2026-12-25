@@ -5,7 +5,7 @@ import sqlite3
 from pathlib import Path
 from typing import Any
 
-SCHEMA_VERSION = 4
+SCHEMA_VERSION = 5
 DEFAULT_DB_PATH = Path("data/mastercontrol.db")
 
 
@@ -169,6 +169,20 @@ def init_db(db_path: str | Path = DEFAULT_DB_PATH) -> None:
             )
             connection.execute(
                 "UPDATE settings SET value = '4' WHERE key = 'schema_version'"
+            )
+        if current_version < 5:
+            # The dashboard and the scheduler may start together, so wait for the other one.
+            connection.commit()
+            connection.execute("BEGIN IMMEDIATE")
+            task_columns = {
+                row["name"] for row in connection.execute("PRAGMA table_info(tasks)").fetchall()
+            }
+            for column in ("external_id", "external_state", "link"):
+                if column not in task_columns:
+                    connection.execute(f"ALTER TABLE tasks ADD COLUMN {column} TEXT")
+            connection.execute("CREATE UNIQUE INDEX IF NOT EXISTS tasks_external_id ON tasks (external_id)")
+            connection.execute(
+                "UPDATE settings SET value = '5' WHERE key = 'schema_version'"
             )
 
 

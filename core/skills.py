@@ -1,6 +1,7 @@
 # โหลด Skill แบบ opt-in พร้อมตรวจสิทธิ์ อนุมัติ และบันทึกผล
 from __future__ import annotations
 
+import ast
 import importlib.util
 import json
 import logging
@@ -21,6 +22,7 @@ from pydantic import (
     model_validator,
 )
 
+from core.approval import claim_approval
 from core.db import DEFAULT_DB_PATH, execute, fetch_all, fetch_one, init_db
 from core.permissions import (
     RiskLevel,
@@ -149,7 +151,8 @@ class SkillRegistry:
         self.skills_dir = Path(skills_dir)
         self.config_path = Path(config_path)
         self.db_path = Path(db_path)
-        self._loaded: dict[str, tuple[SkillManifest, Any]] = {}
+        # The module stays None until an authorised action runs.
+        self._loaded: dict[str, tuple[SkillManifest, Any | None]] = {}
         self._errors: dict[str, str] = {}
         init_db(self.db_path)
         self.refresh()
@@ -232,6 +235,25 @@ class SkillRegistry:
             self.db_path,
         )
 
+    @staticmethod
+    def _check_source(name: str, folder: Path) -> None:
+        """Check skill.py without running any of its code."""
+        module_path = folder / "skill.py"
+        if not module_path.is_file():
+            raise FileNotFoundError(f"skill.py not found for {name}")
+        tree = ast.parse(module_path.read_bytes(), filename=str(module_path))
+        defined = {node.name for node in tree.body if isinstance(node, ast.FunctionDef)}
+        if missing := {"run", "verify"} - defined:
+            raise TypeError(f"skill.py must define {' and '.join(sorted(missing))}")
+
+    def _module(self, name: str) -> Any:
+        """Import an enabled Skill once; call only when an action may start."""
+        manifest, module = self._loaded[name]
+        if module is None:
+            module = self._load_module(name, self.skills_dir / name)
+            self._loaded[name] = (manifest, module)
+        return module
+
     def _load_module(self, name: str, folder: Path) -> Any:
         module_path = folder / "skill.py"
         if not module_path.is_file():
@@ -271,8 +293,8 @@ class SkillRegistry:
                 continue
             try:
                 manifest = self._read_manifest(name, folder)
-                module = self._load_module(name, folder)
-                self._loaded[name] = (manifest, module)
+                self._check_source(name, folder)
+                self._loaded[name] = (manifest, None)
                 for action in manifest.actions:
                     action_key = f"skill.{name}.{action.id}"
                     final_risk = minimum_risk_for_capabilities(action.capabilities, action.risk)
@@ -667,20 +689,27 @@ class SkillRegistry:
                 self._write_run_log(prepared, result, "refused", approval_id)
                 return result.model_dump()
 
-        manifest, module = self._loaded[prepared.skill_name]
+        manifest, _ = self._loaded[prepared.skill_name]
         action_key = prepared.action_key
         if risk_for_action(action_key) != prepared.risk:
             result = SkillResult(ok=False, message="Permission changed; reload and request approval again", verified=False)
             self._write_run_log(prepared, result, "refused", approval_id)
             return result.model_dump()
 
+        started = SkillResult(ok=False, message="Action execution started", verified=False)
         try:
-            action_log_id = self._write_run_log(
-                prepared,
-                SkillResult(ok=False, message="Action execution started", verified=False),
-                "started",
-                approval_id,
-            )
+            if approval_id is None:
+                action_log_id = self._write_run_log(prepared, started, "started", None)
+            else:
+                action_log_id = claim_approval(
+                    approval_id,
+                    action_key,
+                    prepared.risk.value,
+                    approval["details"],
+                    self._run_log_details(prepared, started, approval_id),
+                    "skill",
+                    self.db_path,
+                )
         except Exception as error:
             message = str(error)[:1000]
             LOGGER.exception("Blocking Skill action because its action log could not be written")
@@ -694,8 +723,13 @@ class SkillRegistry:
                 "message": "Action log could not be written; Skill was disabled and execution was blocked",
                 "verified": False,
             }
+        if action_log_id is None:
+            result = SkillResult(ok=False, message="Approval expired or was already used", verified=False)
+            self._write_run_log(prepared, result, "refused", approval_id)
+            return result.model_dump()
 
         try:
+            module = self._module(prepared.skill_name)
             raw_result = module.run(prepared.action_id, prepared.params)
             skill_result = SkillResult.model_validate(raw_result)
             verified = False
@@ -735,6 +769,21 @@ class SkillRegistry:
                 self._write_failure_log(action_key, message, prepared.risk.value)
             return result.model_dump()
 
+    @staticmethod
+    def _run_log_details(
+        prepared: PreparedSkillAction, result: SkillResult, approval_id: int | None
+    ) -> str:
+        details: dict[str, Any] = {
+            "skill_name": prepared.skill_name,
+            "action_id": prepared.action_id,
+            "params": prepared.params.model_dump(mode="json"),
+            "result": result.model_dump(),
+            "requested_capabilities": list(prepared.capabilities),
+        }
+        if approval_id is not None:
+            details["approval_id"] = approval_id
+        return json.dumps(details, ensure_ascii=False, sort_keys=True)
+
     def _write_run_log(
         self,
         prepared: PreparedSkillAction,
@@ -743,25 +792,8 @@ class SkillRegistry:
         approval_id: int | None,
         action_log_id: int | None = None,
     ) -> int:
-        details = json.dumps(
-            {
-                "skill_name": prepared.skill_name,
-                "action_id": prepared.action_id,
-                "params": prepared.params.model_dump(mode="json"),
-                "result": result.model_dump(),
-                "requested_capabilities": list(prepared.capabilities),
-            },
-            ensure_ascii=False,
-            sort_keys=True,
-        )
-        if action_log_id is None and approval_id is not None:
-            row = fetch_one(
-                "SELECT action_log_id FROM approvals WHERE id = ?",
-                (approval_id,),
-                self.db_path,
-            )
-            if row is not None:
-                action_log_id = int(row["action_log_id"])
+        # Refusals get their own row so they never overwrite earlier evidence.
+        details = self._run_log_details(prepared, result, approval_id)
         if action_log_id is not None:
             execute(
                 """
@@ -813,7 +845,11 @@ def execute_approved_skill(
         message = str(error)[:1000]
         LOGGER.exception("Could not execute approved Skill action %s", approval_id)
         execute(
-            "UPDATE action_log SET status = 'failed', details = ? WHERE id = (SELECT action_log_id FROM approvals WHERE id = ?)",
+            """
+            UPDATE action_log SET status = 'failed', details = ?
+            WHERE id = (SELECT action_log_id FROM approvals WHERE id = ?)
+              AND status = 'approved'
+            """,
             (json.dumps({"error": message}), approval_id),
             db_path,
         )

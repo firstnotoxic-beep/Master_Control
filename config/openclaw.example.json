@@ -1,0 +1,36 @@
+{
+  "gateway": { "mode": "local", "bind": "loopback" },
+  "tools": {
+    "profile": "minimal",
+    "alsoAllow": ["mastercontrol__*"],
+    "deny": [
+      "group:runtime",
+      "group:fs",
+      "group:automation",
+      "group:nodes",
+      "group:ui",
+      "group:web",
+      "group:messaging",
+      "group:sessions"
+    ],
+    "exec": { "security": "deny", "ask": "always" },
+    "elevated": { "enabled": false },
+    "gatewayPolicy": {
+      "allow": [
+        "mastercontrol__list_open_tasks",
+        "mastercontrol__list_active_alerts",
+        "mastercontrol__list_pending_approvals",
+        "mastercontrol__get_machine_status"
+      ]
+    }
+  },
+  "mcp": {
+    "servers": {
+      "mastercontrol": {
+        "command": "C:\\CHANGE_ME\\Master_Control\\.venv\\Scripts\\python.exe",
+        "args": ["-m", "core.mcp_server"],
+        "cwd": "C:\\CHANGE_ME\\Master_Control"
+      }
+    }
+  }
+}

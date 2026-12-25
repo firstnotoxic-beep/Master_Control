@@ -21,6 +21,90 @@ Confirmed on the owner's PC:
 
 Not verified by this session: Windows toast/Discord notification delivery, telemetry accuracy against Task Manager/NVIDIA tools, process close/restore, alert scheduler and reminders, gaming/focus modes, existing-database v3→v4 data preservation, full Skill enable/run/disable behavior, file-path/reparse protections, MEDIUM+ approval behavior, audit filters, config backup/restore, and failure recovery. Do not mark the relevant phases fully VERIFIED from this partial pass.
 
+## Owner-PC Windows verification log — 2026-12-25
+Commit `fdad968`, run by an AI agent in the owner's editor. The owner answered yes to the three visual checks.
+
+Confirmed on the owner's PC:
+- `ruff check .` passed. `pytest -q`: 174 passed, 4 skipped.
+- The dashboard listened on `127.0.0.1:8501` only.
+- Old tasks remained after the schema v5 upgrade, and all four pages opened.
+- `add task ทดสอบ due ...` saved a deadline about one hour ahead.
+- The scheduler kept running for about 94 seconds, and the owner saw a Windows notification.
+- Without `DISCORD_WEBHOOK_URL`, the scheduler logged the failed channel and continued.
+
+Not tested in this pass: approvals, Gaming and Focus Mode, restore, Discord delivery, a second scheduler, start with Windows, the morning brief, Classroom, message notices, and OpenClaw. Headings below stay UNVERIFIED until all their checks are done.
+
+## Security and reliability fixes, round 1 (UNVERIFIED on Windows)
+
+Tested with mocks only. Owner-PC checks are listed below.
+
+- `.streamlit/config.toml` binds the dashboard to `127.0.0.1`. Previously Streamlit listened on every network interface.
+- Gaming/Focus Mode compares process owners in the `DOMAIN\user` format that Windows returns. Previously every process was skipped.
+- An approved Skill or mode action is claimed atomically with its `started` log and runs once. A mode must match the approved plan exactly.
+- Approvals not used within 24 hours of the decision expire. Refused attempts get a new log row and no longer overwrite the original result.
+- All of `data/` is gitignored.
+
+Round 2 below closes the gaps that this round left open.
+
+- [x] Run `python -m streamlit run app/dashboard.py` without an address option; confirm port 8501 listens on `127.0.0.1` only.
+- [ ] With only an empty Notepad open, request gaming mode; confirm Notepad is listed, stays open before approval, and closes after approval.
+- [ ] Confirm the same approval cannot run a second time.
+
+## Reminders, gaming, and approval fixes, round 2 (UNVERIFIED on Windows)
+
+Tested with mocks. The today page and a second scheduler process were also tried for real on Linux.
+
+- Tasks accept a deadline: `add task TEXT due YYYY-MM-DD HH:MM`, or the form on the today page. `done task ID` finishes a task and closes its reminder.
+- Only one scheduler runs per database. A failed check is logged and tried again the next minute. The today page warns when no scheduler is running.
+- A Gaming Mode request lists tasks that are overdue or due within 24 hours.
+- Gaming Mode can stop OpenClaw with `openclaw gateway stop --force`, and restore starts it again. Success is reported only after the local port changes. It is off until `[openclaw]` is set in `config/modes.toml`.
+- Skill Python is imported only when an authorised action starts. Enabling a Skill checks its syntax and required functions without running it.
+- `restore_mode` and `config_restore` approvals work once.
+
+The scheduler starts with Windows only after `python -m core.startup on`. No reminder is sent while the PC is off or asleep.
+
+- [x] Start `python -m core.scheduler`, add a task due in one hour, and confirm a Windows toast.
+- [ ] Set `DISCORD_WEBHOOK_URL` and confirm the same reminder reaches the phone.
+- [ ] Start a second scheduler; confirm it exits and says one is already running.
+- [ ] After OpenClaw is installed as a background service, confirm Gaming Mode stops it, RAM is freed, and restore brings it back.
+
+## Classroom and morning brief, round 3 (UNVERIFIED on Windows)
+
+This is the last part of the first release (master plan §7.1). It was tested with mocks, and once end to end on Linux against a local fake Google server. It has never used a real Google account. Setup: [CLASSROOM.md](CLASSROOM.md).
+
+- `python -m core.classroom connect` signs in with two read-only scopes. The refresh token is stored in `.env` only.
+- The scheduler syncs every 30 minutes. A failed sync keeps the old tasks and shows the problem. The database is now schema v5.
+- A rule-based morning brief is sent once a day at 07:00, or when the PC is first on before noon. `brief` shows it at any time. Settings: `[morning_brief]` in `config/alerts.toml`.
+- A task due within 24 hours is announced once a day. Reminders repeat only in the last two hours. Previously they repeated every 15 minutes for up to 20 messages per task.
+- `python -m core.startup on` starts the reminders at Windows sign-in; `off` stops that.
+- Fixed: a failed Discord message stored the webhook URL in the database and the log. An owner who saw Discord failures before this fix should create a new webhook.
+
+- [x] Back up `data/mastercontrol.db`, start the dashboard, and confirm old tasks remain after the v5 upgrade.
+- [ ] Connect the school account and compare titles, Thai deadlines, and status with Classroom.
+- [ ] Run `python -m core.startup on`, sign in to Windows again, and confirm the today page shows no reminder warning.
+- [ ] Confirm the morning brief arrives in Windows and Discord.
+
+## Urgent message notices, trial (UNVERIFIED on the owner's PC)
+
+`core/message_watch.py` reads the notifications that Windows is showing and announces urgent ones from the apps in `[messages]`. It is off by default and needs `requirements-messages.txt`. It never stores or sends message text. Microsoft documents this Windows feature for packaged apps only, so it may not work here. Setup and limits: [MESSAGES.md](MESSAGES.md).
+
+- [ ] With a LINE notification on screen, run `python -m core.message_watch` and confirm it lists LINE with a readable sender and message.
+- [ ] Enable `[messages]`, receive a LINE message with “ด่วน”, and confirm one notice within about a minute. Repeat with Instagram.
+
+## Dashboard redesign (UNVERIFIED on Windows)
+
+The single long page is now four Thai pages: today, machine, approvals, and system. Approval cards list concrete effects, and request text is shown as plain text. The dashboard needs Streamlit 1.52 or newer. The CPU value is now measured over 0.2 seconds because readings without an interval are unreliable inside Streamlit. AppTest covers the pages with a temporary database and mocked actions.
+
+- [ ] Open all four pages on the owner's PC; confirm Thai text is readable and no page shows an error.
+- [ ] Confirm the telemetry button shows CPU, RAM, VRAM, and GPU temperature close to Task Manager and `nvidia-smi`.
+
+## OpenClaw read-only connector (UNVERIFIED on Windows)
+
+`core/mcp_server.py` gives OpenClaw four read-only tools. The locked example config and the test evidence are in [OPENCLAW.md](OPENCLAW.md). The §6.3 gate is PARTIAL: read-only use is proven only on Linux with a fake model. No action tools exist.
+
+- [ ] On the owner's PC, validate the locked config, probe the connector, and confirm a request to run a command is refused.
+- [ ] Measure OpenClaw CPU and RAM use on Windows. On Linux it used about 1.1 GB of RAM while idle, so it must not stay on during games.
+
 ## CI
 - Workflow: `.github/workflows/ci.yml`.
 - Triggers: pull requests targeting `main`, and pushes to `main`.
@@ -33,7 +117,7 @@ Not verified by this session: Windows toast/Discord notification delivery, telem
 - All actions must follow: validate -> permission -> approval (when required) -> execute -> verify -> log. LLMs and Agents do not grant permissions or approve actions.
 - **Skills (current implementation):** Skills are local Python extensions running in the same process as MasterControl. They are not an OS sandbox; capability declarations are permission metadata, not isolation. Skills remain opt-in. The Hybrid model (Markdown-only Instruction Skills and Markdown + TOML + Python Action Skills) is planned for Phase 4.6; it is not implemented yet. SKILL.md must never grant permissions or bypass the existing Security Core.
 - **Phase 5 AI groundwork (PR #33 merged; CI verified):** the repository now has an AI Provider protocol, deterministic MockProvider, configuration-only stubs for Groq/Gemini/GitHub Models, ProviderRouter, strict Pydantic ActionProposal validation, Core-owned Skill proposal submission, and default private-field redaction. The provider stubs do not make API/network requests. Live provider clients, Budget Manager, completed L0–L3 routing, and AI Debate remain unimplemented. Provider terms, support, and quotas must be checked when implementation begins. Local LLM is not the default; any local option remains optional and off during gaming.
-- **OpenClaw** is the first candidate for the daily interface and task routing, subject to the Phase 6 decision gate in the master plan (§6.3). No integration or action tools are approved. MasterControl retains permission and execution authority.
+- **OpenClaw** is the first candidate for the daily interface and task routing, subject to the Phase 6 decision gate in the master plan (§6.3). The owner approved a read-only connector trial on 2026-12-25; no action tools are approved. MasterControl retains permission and execution authority.
 - **Discord** is a communication and approval channel planned separately in Phase 7; it is not the Agent Runtime. Existing notification checks in Phase 1 do not mean the planned command/approval bot is complete.
 - BIOS-based Auto-Boot was dropped. Morning SITREP belongs to the planned Proactive Intelligence work in Phase 8; it is not recorded here as a completed feature.
 - Gaming Lock, Gaming Mode 2.0, and Auto-Wingman were consolidated into the existing Mode Engine. Do not add any control of fans/MSI Center or interaction with game/anti-cheat processes.

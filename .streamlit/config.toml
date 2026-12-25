@@ -1,0 +1,23 @@
+# เปิด dashboard เฉพาะในเครื่องนี้ ห้ามเปลี่ยนเป็น 0.0.0.0
+[server]
+address = "127.0.0.1"
+
+[browser]
+gatherUsageStats = false
+
+[client]
+toolbarMode = "viewer"
+
+[theme]
+base = "dark"
+# Dark enough for white button text to stay readable.
+primaryColor = "#1a8549"
+backgroundColor = "#0a0f0c"
+secondaryBackgroundColor = "#131c17"
+textColor = "#e6efe8"
+borderColor = "#26352c"
+greenColor = "#3ddc84"
+font = "'Leelawadee UI', 'Segoe UI', 'Noto Sans Thai', sans-serif"
+headingFontSizes = ["2rem", "1.35rem", "1.15rem"]
+baseRadius = "8px"
+showWidgetBorder = true

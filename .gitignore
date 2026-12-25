@@ -3,7 +3,7 @@ __pycache__/
 .pytest_cache/
 .ruff_cache/
 *.py[cod]
-data/*.db
+data/
 config/modes.toml
 config/alerts.toml
 config/skills.toml

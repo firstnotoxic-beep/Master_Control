@@ -37,23 +37,26 @@ def create_approval(
 
 
 def _expire_stale_approvals(connection: sqlite3.Connection) -> int:
-    """Expire requests older than the fixed TTL without a schema migration."""
+    """Expire old requests, and approvals that were granted but never used."""
     expired_at = datetime.now(UTC).isoformat()
     rows = connection.execute(
         """
-        SELECT id, action_log_id
+        SELECT approvals.id, approvals.action_log_id
         FROM approvals
-        WHERE status = 'pending'
-          AND datetime(created_at) <= datetime('now', ?)
+        JOIN action_log ON action_log.id = approvals.action_log_id
+        WHERE (approvals.status = 'pending'
+               AND datetime(approvals.created_at) <= datetime('now', :ttl))
+           OR (approvals.status = 'approved' AND action_log.status = 'approved'
+               AND datetime(approvals.decided_at) <= datetime('now', :ttl))
         """,
-        (f"-{APPROVAL_TTL_HOURS} hours",),
+        {"ttl": f"-{APPROVAL_TTL_HOURS} hours"},
     ).fetchall()
     for row in rows:
         connection.execute(
             """
             UPDATE approvals
             SET status = 'expired', decided_by = 'system', decided_at = ?
-            WHERE id = ? AND status = 'pending'
+            WHERE id = ? AND status IN ('pending', 'approved')
             """,
             (expired_at, row["id"]),
         )
@@ -99,6 +102,41 @@ def _decide(
             )
     if expired:
         raise ValueError("คำขออนุมัติหมดอายุแล้ว กรุณาสร้างคำขอใหม่")
+
+
+def claim_approval(
+    approval_id: int,
+    action: str,
+    risk_level: str,
+    details: str,
+    started_details: str,
+    actor: str,
+    db_path: str | Path = DEFAULT_DB_PATH,
+) -> int | None:
+    """Atomically use an approval once and record the start; None means refused."""
+    with get_connection(db_path) as connection:
+        # Take the write lock first so two callers cannot both see "approved".
+        connection.execute("BEGIN IMMEDIATE")
+        _expire_stale_approvals(connection)
+        row = connection.execute(
+            """
+            SELECT action_log.id
+            FROM approvals
+            JOIN action_log ON action_log.id = approvals.action_log_id
+            WHERE approvals.id = ? AND approvals.status = 'approved'
+              AND approvals.decided_at IS NOT NULL
+              AND action_log.status = 'approved' AND action_log.action = ?
+              AND action_log.risk_level = ? AND action_log.details = ?
+            """,
+            (approval_id, action, risk_level, details),
+        ).fetchone()
+        if row is None:
+            return None
+        connection.execute(
+            "UPDATE action_log SET status = 'started', details = ?, actor = ? WHERE id = ?",
+            (started_details, actor, row["id"]),
+        )
+        return int(row["id"])
 
 
 def approve(
