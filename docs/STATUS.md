@@ -70,6 +70,13 @@ This is the last part of the first release (master plan §7.1). It was tested wi
 - [ ] Run `python -m core.startup on`, sign in to Windows again, and confirm the today page shows no reminder warning.
 - [ ] Confirm the morning brief arrives in Windows and Discord.
 
+## Urgent message notices, trial (UNVERIFIED on the owner's PC)
+
+`core/message_watch.py` reads the notifications that Windows is showing and announces urgent ones from the apps in `[messages]`. It is off by default and needs `requirements-messages.txt`. It never stores or sends message text. Microsoft documents this Windows feature for packaged apps only, so it may not work here. Setup and limits: [MESSAGES.md](MESSAGES.md).
+
+- [ ] With a LINE notification on screen, run `python -m core.message_watch` and confirm it lists LINE with a readable sender and message.
+- [ ] Enable `[messages]`, receive a LINE message with “ด่วน”, and confirm one notice within about a minute. Repeat with Instagram.
+
 ## Dashboard redesign (UNVERIFIED on Windows)
 
 The single long page is now four Thai pages: today, machine, approvals, and system. Approval cards list concrete effects, and request text is shown as plain text. The dashboard needs Streamlit 1.52 or newer. The CPU value is now measured over 0.2 seconds because readings without an interval are unreliable inside Streamlit. AppTest covers the pages with a temporary database and mocked actions.

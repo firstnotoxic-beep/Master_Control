@@ -135,16 +135,40 @@ class AlertEngine:
             bypass_quiet=False,
         )
 
-    def process_vip(self, sender: str, message: str, now: datetime | None = None) -> int | None:
-        current = now or self.clock()
-        config = load_alert_config(self.config_path).get("vip", {})
+    @staticmethod
+    def _is_urgent(sender: str, message: str, config: dict[str, Any]) -> bool:
         if not config.get("enabled", True):
-            return None
+            return False
         senders = {str(item).casefold() for item in config.get("senders", [])}
         keywords = [str(item).casefold() for item in config.get("keywords", [])]
         if senders and sender.casefold() not in senders:
+            return False
+        return any(keyword in message.casefold() for keyword in keywords)
+
+    def notify_message(
+        self, app: str, sender: str, message: str, created: datetime, now: datetime | None = None
+    ) -> int | None:
+        """Announce an urgent chat message once, without storing or sending its text."""
+        config = load_alert_config(self.config_path).get("vip", {})
+        if not self._is_urgent(sender, message, config):
             return None
-        if not any(keyword in message.casefold() for keyword in keywords):
+        return self._emit(
+            rule_type="vip",
+            dedupe_key=f"message:{app}:{created.isoformat()}",
+            title="Urgent message",
+            message=f"{sender} ส่งข้อความด่วนใน {app}",
+            # Not critical: that level opens a window, which can interrupt a game.
+            level=NotificationLevel.WARNING,
+            now=now or self.clock(),
+            interval_minutes=int(config.get("interval_minutes", 15)),
+            daily_max=1,
+            bypass_quiet=True,
+        )
+
+    def process_vip(self, sender: str, message: str, now: datetime | None = None) -> int | None:
+        current = now or self.clock()
+        config = load_alert_config(self.config_path).get("vip", {})
+        if not self._is_urgent(sender, message, config):
             return None
         return self._emit(
             rule_type="vip",

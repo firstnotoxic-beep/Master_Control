@@ -26,10 +26,14 @@ jobs:
           cache: pip
 
       - name: Install dependencies
-        run: python -m pip install -r requirements.txt
+        run: python -m pip install -r requirements.txt -r requirements-messages.txt
 
       - name: Run isolated Skill demo
         run: python -m scripts.demo
+
+      - name: Load the Windows notification reader
+        timeout-minutes: 3
+        run: python -X utf8 -m core.message_watch
 
       - name: Lint
         run: ruff check .

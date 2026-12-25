@@ -33,6 +33,7 @@ def test_a_failed_check_does_not_stop_later_reminders(tmp_path, monkeypatch):
             stop.set()
 
     monkeypatch.setattr(scheduler, "AlertEngine", FakeEngine)
+    monkeypatch.setattr(scheduler, "poll", lambda _engine: 0)
     monkeypatch.setattr(stop, "wait", lambda _seconds: None)
     scheduler.run_scheduler(tmp_path / "db.sqlite", stop_event=stop)
     assert len(checks) == 2

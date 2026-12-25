@@ -24,6 +24,11 @@ senders = []
 interval_minutes = 15
 daily_max = 20
 
+# เตือนเมื่อแอปเหล่านี้แจ้งข้อความที่ตรงกับ [vip] ดู docs/MESSAGES.md
+[messages]
+enabled = false
+apps = ["LINE", "Instagram"]
+
 [quiet_hours]
 enabled = true
 start = "23:00"

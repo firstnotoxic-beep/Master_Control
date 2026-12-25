@@ -14,6 +14,7 @@ from threading import Event
 from core.alerts import AlertEngine
 from core.classroom import sync_if_due
 from core.db import DEFAULT_DB_PATH
+from core.message_watch import poll
 
 LOGGER = logging.getLogger(__name__)
 
@@ -66,6 +67,10 @@ def run_scheduler(
                 sync_if_due(db_path)
             except (OSError, ValueError, sqlite3.Error):
                 LOGGER.exception("Classroom sync failed; trying again later")
+            try:
+                poll(engine)
+            except (OSError, ValueError, sqlite3.Error):
+                LOGGER.exception("Message check failed; trying again next round")
             try:
                 engine.evaluate()
             except (OSError, ValueError, sqlite3.Error):

@@ -11,6 +11,7 @@ from core.approval import pending
 from core.classroom import is_connected, status, sync
 from core.commands import handle_command
 from core.db import DEFAULT_DB_PATH
+from core.message_watch import problem
 from core.scheduler import is_scheduler_running
 from core.tasks import open_tasks
 
@@ -77,6 +78,8 @@ with st.form("task-form", clear_on_submit=True, border=False):
 st.subheader("การเตือน")
 if not is_scheduler_running(DEFAULT_DB_PATH):
     st.warning("ตัวเตือนยังไม่ทำงาน จึงจะไม่มีการเตือนกำหนดส่ง เปิดด้วยคำสั่ง python -m core.scheduler หรือให้เริ่มพร้อม Windows ด้วย python -m core.startup on")
+if message_problem := problem(DEFAULT_DB_PATH):
+    st.warning(f"อ่านข้อความด่วนไม่ได้: {message_problem}")
 alerts = AlertEngine(DEFAULT_DB_PATH).active_events()
 if not alerts:
     st.caption("ไม่มีการเตือนที่ค้างอยู่")
