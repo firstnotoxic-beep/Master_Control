@@ -7,7 +7,7 @@
 - **AI proposes:** เมื่อ live AI Provider พร้อมใช้งาน AI จะส่ง structured proposal ไม่ใช่คำสั่งระบบอิสระ
 - **Core governs:** Core ตรวจ schema และ permission, ขอ approval เมื่อจำเป็น, ส่งให้ executor ทำงาน, ตรวจผลจริง และบันทึก action log
 - **Skills extend locally:** Skills เป็น Python code ใน process เดียวกับ MasterControl ไม่ใช่ OS sandbox; capability tags เป็น metadata ไม่ใช่การแยกสิทธิ์ของระบบปฏิบัติการ
-- **Agent Runtime is conditional:** OpenClaw เป็นเพียงตัวเลือก Runtime ที่ต้องผ่าน Security Decision Gate; Discord เป็นช่องทางสื่อสารและ approval แยกต่างหาก
+- **แผนสำหรับใช้งานประจำวัน** ทดลอง OpenClaw เป็นหน้าหลักหลังผ่านการตรวจสิทธิ์ โดย MasterControl ยังคุมการรันงาน
 
 ลำดับบังคับคือ **validate → permission → approval (when required) → execute → verify → log** โดย MEDIUM และ HIGH ต้องมี approval; CRITICAL ถูกปฏิเสธ
 
@@ -25,9 +25,9 @@
 
 ## Roadmap
 
-ใช้ [The Grid — Unified Hybrid Architecture & Roadmap](docs/THE_GRID_MASTER_PLAN.md) เป็น Roadmap หลักเพียงฉบับเดียว เอกสารนี้กำหนดสถาปัตยกรรม Hybrid Skills, AI/Agent boundaries, Security Core และลำดับ Milestone/Phase อย่างละเอียด
+[แผนพัฒนา The Grid](docs/THE_GRID_MASTER_PLAN.md) เน้นผู้ช่วยประจำวันจากหน้าต่างเดียว โดยไม่ต้องสมัคร Claude หรือ Codex หลังตรวจ Phase 4.5 บนเครื่องจริง ให้ประเมิน OpenClaw และ FreeLLMAPI แล้วเริ่มจากสรุปงาน Google Classroom แบบอ่านอย่างเดียว
 
-ลำดับพัฒนาถัดไปคือปิด Windows security checks ของ Phase 4.5 → Phase 4.6 Hybrid Skill Engine → Phase 4.7 Skill Manager/Local Library → ทำ Phase 5 ให้สมบูรณ์ (live Provider, Budget, routing, AI Debate) → Agent orchestration และส่วนต่อยอด The Grid
+แผนใหม่กำหนดให้ AI สองตัวตรวจงาน MEDIUM/HIGH ก่อนขออนุมัติจากเจ้าของทุกครั้ง หากตรวจไม่ครบให้พักงาน ส่วน CRITICAL ปฏิเสธเสมอ ระบบตรวจสองตัวยังไม่ได้เปิดใช้งาน
 
 สถานะ implementation และผลการ verify ให้ยึด [docs/STATUS.md](docs/STATUS.md) เสมอ README และ Roadmap นี้ไม่ใช้แทนหลักฐานจาก code, CI หรือการทดสอบบนเครื่องเจ้าของ
 
