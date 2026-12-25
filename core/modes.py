@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import fnmatch
-import getpass
 import json
 import logging
 import subprocess
@@ -11,7 +10,9 @@ from typing import Any
 
 import psutil
 
+from core.approval import claim_approval
 from core.db import DEFAULT_DB_PATH, execute, fetch_one, init_db
+from core.permissions import risk_for_action
 
 LOGGER = logging.getLogger(__name__)
 DEFAULT_CONFIG_PATH = Path("config/modes.toml")
@@ -99,6 +100,18 @@ def _is_protected(name: str, protected: list[str]) -> bool:
     return any(fnmatch.fnmatchcase(name.lower(), pattern.lower()) for pattern in protected)
 
 
+def _current_username() -> str | None:
+    """Return this user in psutil's format (DOMAIN\\user on Windows)."""
+    try:
+        return psutil.Process().username()
+    except (psutil.Error, KeyError):
+        return None
+
+
+def _same_user(owner: str | None, current: str | None) -> bool:
+    return bool(owner and current) and owner.casefold() == current.casefold()
+
+
 def plan_mode(
     name: str,
     config_path: str | Path = DEFAULT_CONFIG_PATH,
@@ -110,6 +123,7 @@ def plan_mode(
         raise ModeConfigError(f"ไม่รู้จัก mode: {name}")
     closeable = {item.lower() for item in mode["closeable"]}
     keep = {item.lower() for item in mode["keep"]}
+    current_user = _current_username()
     candidates: list[dict[str, Any]] = []
     skipped: list[dict[str, Any]] = []
     for process in process_iter(["pid", "name", "memory_info", "username"]):
@@ -122,7 +136,7 @@ def plan_mode(
                 reason = "protected"
             elif process_name.lower() in keep:
                 reason = "keep"
-            elif process.info.get("username") != getpass.getuser():
+            elif not _same_user(process.info.get("username"), current_user):
                 reason = "different_user_or_elevated"
             if reason:
                 skipped.append({"name": process_name, "pid": process.info["pid"], "reason": reason})
@@ -147,17 +161,41 @@ def plan_mode(
     }
 
 
-def _approval_is_valid(plan: dict[str, Any], db_path: str | Path) -> bool:
+def _claim_plan(plan: dict[str, Any], db_path: str | Path) -> int | None:
+    """Use the approval once, and only for the exact plan the owner approved."""
     approval_id = plan.get("approval_id")
     if not approval_id:
-        return False
-    row = fetch_one("SELECT status FROM approvals WHERE id = ?", (approval_id,), db_path)
-    return row is not None and row["status"] == "approved"
+        return None
+    row = fetch_one(
+        """
+        SELECT action_log.details FROM approvals
+        JOIN action_log ON action_log.id = approvals.action_log_id
+        WHERE approvals.id = ?
+        """,
+        (approval_id,),
+        db_path,
+    )
+    try:
+        if row is None or json.loads(row["details"]) != plan:
+            return None
+    except (TypeError, json.JSONDecodeError):
+        return None
+    action = f"{plan.get('mode')}_mode"
+    return claim_approval(
+        approval_id,
+        action,
+        risk_for_action(action).value,
+        row["details"],
+        row["details"],
+        "mode_engine",
+        db_path,
+    )
 
 
 def apply_mode(plan: dict[str, Any], db_path: str | Path = DEFAULT_DB_PATH) -> dict[str, Any]:
     init_db(db_path)
-    if not _approval_is_valid(plan, db_path):
+    claimed_log_id = _claim_plan(plan, db_path)
+    if claimed_log_id is None:
         execute(
             "INSERT INTO action_log (action, details, risk_level, status) VALUES (?, ?, ?, ?)",
             ("apply_mode", json.dumps(plan), "MEDIUM", "refused"),
@@ -206,6 +244,7 @@ def apply_mode(plan: dict[str, Any], db_path: str | Path = DEFAULT_DB_PATH) -> d
         ("apply_mode", json.dumps({"session_id": session_id, "results": results}), "MEDIUM", "completed"),
         db_path,
     )
+    execute("UPDATE action_log SET status = 'completed' WHERE id = ?", (claimed_log_id,), db_path)
     return {"ok": True, "session_id": session_id, "results": results}
 
 

@@ -21,6 +21,29 @@ Confirmed on the owner's PC:
 
 Not verified by this session: Windows toast/Discord notification delivery, telemetry accuracy against Task Manager/NVIDIA tools, process close/restore, alert scheduler and reminders, gaming/focus modes, existing-database v3→v4 data preservation, full Skill enable/run/disable behavior, file-path/reparse protections, MEDIUM+ approval behavior, audit filters, config backup/restore, and failure recovery. Do not mark the relevant phases fully VERIFIED from this partial pass.
 
+## Security and reliability fixes, round 1 (UNVERIFIED on Windows)
+
+Tested with mocks only. Owner-PC checks are listed below.
+
+- `.streamlit/config.toml` binds the dashboard to `127.0.0.1`. Previously Streamlit listened on every network interface.
+- Gaming/Focus Mode compares process owners in the `DOMAIN\user` format that Windows returns. Previously every process was skipped.
+- An approved Skill or mode action is claimed atomically with its `started` log and runs once. A mode must match the approved plan exactly.
+- Approvals not used within 24 hours of the decision expire. Refused attempts get a new log row and no longer overwrite the original result.
+- All of `data/` is gitignored.
+
+Known gaps: `restore_mode` does not check its approval inside the core, `config_restore` does not use the atomic claim yet, and Skill Python is still imported before approval.
+
+- [ ] Run `python -m streamlit run app/dashboard.py` without an address option; confirm port 8501 listens on `127.0.0.1` only.
+- [ ] With only an empty Notepad open, request gaming mode; confirm Notepad is listed, stays open before approval, and closes after approval.
+- [ ] Confirm the same approval cannot run a second time.
+
+## Dashboard redesign (UNVERIFIED on Windows)
+
+The single long page is now four Thai pages: today, machine, approvals, and system. Approval cards list concrete effects, and request text is shown as plain text. The dashboard needs Streamlit 1.52 or newer. The CPU value is now measured over 0.2 seconds because readings without an interval are unreliable inside Streamlit. AppTest covers the pages with a temporary database and mocked actions.
+
+- [ ] Open all four pages on the owner's PC; confirm Thai text is readable and no page shows an error.
+- [ ] Confirm the telemetry button shows CPU, RAM, VRAM, and GPU temperature close to Task Manager and `nvidia-smi`.
+
 ## CI
 - Workflow: `.github/workflows/ci.yml`.
 - Triggers: pull requests targeting `main`, and pushes to `main`.
