@@ -44,6 +44,13 @@ The single long page is now four Thai pages: today, machine, approvals, and syst
 - [ ] Open all four pages on the owner's PC; confirm Thai text is readable and no page shows an error.
 - [ ] Confirm the telemetry button shows CPU, RAM, VRAM, and GPU temperature close to Task Manager and `nvidia-smi`.
 
+## OpenClaw read-only connector (UNVERIFIED on Windows)
+
+`core/mcp_server.py` gives OpenClaw four read-only tools. The locked example config and the test evidence are in [OPENCLAW.md](OPENCLAW.md). The §6.3 gate is PARTIAL: read-only use is proven only on Linux with a fake model. No action tools exist.
+
+- [ ] On the owner's PC, validate the locked config, probe the connector, and confirm a request to run a command is refused.
+- [ ] Measure OpenClaw CPU and RAM use while idle and while gaming.
+
 ## CI
 - Workflow: `.github/workflows/ci.yml`.
 - Triggers: pull requests targeting `main`, and pushes to `main`.
@@ -56,7 +63,7 @@ The single long page is now four Thai pages: today, machine, approvals, and syst
 - All actions must follow: validate -> permission -> approval (when required) -> execute -> verify -> log. LLMs and Agents do not grant permissions or approve actions.
 - **Skills (current implementation):** Skills are local Python extensions running in the same process as MasterControl. They are not an OS sandbox; capability declarations are permission metadata, not isolation. Skills remain opt-in. The Hybrid model (Markdown-only Instruction Skills and Markdown + TOML + Python Action Skills) is planned for Phase 4.6; it is not implemented yet. SKILL.md must never grant permissions or bypass the existing Security Core.
 - **Phase 5 AI groundwork (PR #33 merged; CI verified):** the repository now has an AI Provider protocol, deterministic MockProvider, configuration-only stubs for Groq/Gemini/GitHub Models, ProviderRouter, strict Pydantic ActionProposal validation, Core-owned Skill proposal submission, and default private-field redaction. The provider stubs do not make API/network requests. Live provider clients, Budget Manager, completed L0–L3 routing, and AI Debate remain unimplemented. Provider terms, support, and quotas must be checked when implementation begins. Local LLM is not the default; any local option remains optional and off during gaming.
-- **OpenClaw** is the first candidate for the daily interface and task routing, subject to the Phase 6 decision gate in the master plan (§6.3). No integration or action tools are approved. MasterControl retains permission and execution authority.
+- **OpenClaw** is the first candidate for the daily interface and task routing, subject to the Phase 6 decision gate in the master plan (§6.3). The owner approved a read-only connector trial on 2026-12-25; no action tools are approved. MasterControl retains permission and execution authority.
 - **Discord** is a communication and approval channel planned separately in Phase 7; it is not the Agent Runtime. Existing notification checks in Phase 1 do not mean the planned command/approval bot is complete.
 - BIOS-based Auto-Boot was dropped. Morning SITREP belongs to the planned Proactive Intelligence work in Phase 8; it is not recorded here as a completed feature.
 - Gaming Lock, Gaming Mode 2.0, and Auto-Wingman were consolidated into the existing Mode Engine. Do not add any control of fans/MSI Center or interaction with game/anti-cheat processes.
