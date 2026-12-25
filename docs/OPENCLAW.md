@@ -32,7 +32,16 @@ openclaw mcp probe mastercontrol
 openclaw security audit
 ```
 
-`mcp probe` works only while the Gateway is stopped.
+On OpenClaw 2026.12.20 (Linux), `mcp probe` worked only while the Gateway was stopped. On 2026.9.8 (the owner's PC), it also worked while the Gateway was running.
+
+### The owner's existing setup
+
+The owner's PC has OpenClaw 2026.9.8 with Telegram and an approval plugin that adds its own `run_command` tool. Do not apply the whole example there: its `gatewayPolicy.allow` list leaves out `run_command`, and the 2026.9.8 docs do not mention `gatewayPolicy`. Only the `mcp.servers.mastercontrol` entry was added, with `mastercontrol__*` next to `run_command` in `tools.alsoAllow`. The built-in shell and file tools were already denied.
+
+Known limits of that setup:
+
+- `run_command` does not go through MasterControl permissions or its audit log.
+- Its classifier lets some reads outside the sandbox, such as a text file in Documents, run without approval. Reads of `.env` and network requests need approval.
 
 `gatewayPolicy` does not limit native Codex tools or programs that a CLI harness runs. During the trial, use only a normal API model provider. Do not enable Windows node mode, extra plugins, or chat channels.
 
@@ -47,6 +56,8 @@ port = 18789
 ```
 
 After approval, Gaming Mode runs `openclaw gateway stop --force` and checks that the port closed. Restoring the session starts the service again. MasterControl never kills `node.exe`, because other programs use it. This is untested with a real service, and a Gateway installed by Windows Hub may not respond to these commands.
+
+This does not stop a local model server such as Ollama, which can hold GPU memory. Stop it separately before a game.
 
 While OpenClaw is stopped, `python -m core.scheduler` still sends reminders to Windows and Discord.
 

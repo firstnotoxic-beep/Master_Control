@@ -102,7 +102,16 @@ The single long page is now four Thai pages: today, machine, approvals, and syst
 
 `core/mcp_server.py` gives OpenClaw four read-only tools. The locked example config and the test evidence are in [OPENCLAW.md](OPENCLAW.md). The §6.3 gate is PARTIAL: read-only use is proven only on Linux with a fake model. No action tools exist.
 
-- [ ] On the owner's PC, validate the locked config, probe the connector, and confirm a request to run a command is refused.
+Owner-PC check, 2026-12-25, OpenClaw 2026.9.8 (installed earlier through npm, with the owner's own approval plugin and Telegram):
+
+- The connector was added to the existing config after a backup. `config validate` passed with one old plugin warning, and `mcp probe` listed 4 tools.
+- The Gateway listened only on `127.0.0.1`, and Telegram stayed connected.
+- The approval plugin's offline self-test passed 18 of 18 checks. Real approval through Telegram is not tested.
+- The Gateway was not restarted after the change. No model has read MasterControl data yet.
+
+- [ ] Restart the Gateway, start the model, ask for open tasks in Telegram, and compare the answer with the dashboard.
+- [ ] In Telegram, approve one harmless command and deny another; confirm that only the approved one ran.
+- [ ] Confirm a request to use the built-in command tool is refused.
 - [ ] Measure OpenClaw CPU and RAM use on Windows. On Linux it used about 1.1 GB of RAM while idle, so it must not stay on during games.
 
 ## CI
