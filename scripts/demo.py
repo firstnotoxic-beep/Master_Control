@@ -108,6 +108,9 @@ def run_demo() -> str:
         else str(repository_root) + os.pathsep + existing_pythonpath
     )
 
+    # Both sides must agree on the encoding, whatever the terminal or Windows uses.
+    environment["PYTHONIOENCODING"] = "utf-8"
+
     # The worker process owns all SQLite connections. Exiting it closes Windows
     # file handles before the parent TemporaryDirectory removes the database.
     with tempfile.TemporaryDirectory(prefix="mastercontrol-demo-") as temporary:
@@ -116,7 +119,7 @@ def run_demo() -> str:
             cwd=temporary,
             env=environment,
             capture_output=True,
-            text=True,
+            encoding="utf-8",
             check=False,
         )
         if result.returncode != 0:
