@@ -12,6 +12,7 @@ from pathlib import Path
 from threading import Event
 
 from core.alerts import AlertEngine
+from core.classroom import sync_if_due
 from core.db import DEFAULT_DB_PATH
 
 LOGGER = logging.getLogger(__name__)
@@ -60,6 +61,11 @@ def run_scheduler(
     with scheduler_lock(db_path):
         engine = AlertEngine(db_path)
         while not event.is_set():
+            try:
+                # First, so that reminders use fresh deadlines.
+                sync_if_due(db_path)
+            except (OSError, ValueError, sqlite3.Error):
+                LOGGER.exception("Classroom sync failed; trying again later")
             try:
                 engine.evaluate()
             except (OSError, ValueError, sqlite3.Error):

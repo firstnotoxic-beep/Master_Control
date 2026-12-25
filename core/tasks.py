@@ -52,7 +52,7 @@ def complete_task(task_id: int, db_path: str | Path = DEFAULT_DB_PATH) -> str | 
 def open_tasks(db_path: str | Path = DEFAULT_DB_PATH) -> list[Any]:
     return fetch_all(
         """
-        SELECT id, description, due_at FROM tasks
+        SELECT id, description, due_at, link FROM tasks
         WHERE status NOT IN ('completed', 'done')
         ORDER BY due_at IS NULL, due_at, id DESC
         """,

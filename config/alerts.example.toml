@@ -1,4 +1,8 @@
 # ตั้งค่ากฎแจ้งเตือนของ MasterControl (คัดลอกเป็น alerts.toml ก่อนใช้งาน)
+[morning_brief]
+enabled = true
+time = "07:00"
+
 [bedtime]
 enabled = true
 time = "22:15"

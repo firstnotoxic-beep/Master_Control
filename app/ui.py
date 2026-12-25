@@ -34,7 +34,7 @@ STATUS_LABELS = {
     "refused": "ปฏิเสธ",
 }
 LEVEL_LABELS = {"Normal": "ทั่วไป", "Warning": "เตือน", "Critical": "ด่วน"}
-ALERT_TITLES = {"Task deadline warning": "งานใกล้ถึงกำหนดส่ง", "Bedtime reminder": "ถึงเวลาพักผ่อน"}
+ALERT_TITLES = {"Task deadline warning": "งานใกล้ถึงกำหนดส่ง", "Bedtime reminder": "ถึงเวลาพักผ่อน", "Morning brief": "สรุปเช้านี้"}
 CLOSE_LABELS = {
     "closed": "ปิดแล้ว",
     "still running": "ยังทำงานอยู่",

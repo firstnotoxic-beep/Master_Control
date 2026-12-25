@@ -45,13 +45,22 @@ def list_open_tasks(db_path: Path) -> dict[str, Any]:
     tasks = _query(
         db_path,
         f"""
-        SELECT id, substr(description, 1, ?) AS description, status, due_at AS due_local_time
+        SELECT id, substr(description, 1, ?) AS description, status, due_at AS due_local_time,
+               CASE WHEN external_id IS NULL THEN 'local' ELSE 'google_classroom' END AS source, link
         FROM tasks WHERE {condition}
         ORDER BY due_at IS NULL, due_at, id DESC LIMIT ?
         """,
         (MAX_TEXT, MAX_ROWS),
     )
-    return {"total": total, "shown": len(tasks), "tasks": tasks}
+    settings = _query(db_path, "SELECT key, value FROM settings WHERE key LIKE 'classroom%'")
+    classroom = {row["key"]: row["value"] or None for row in settings}
+    return {
+        "total": total,
+        "shown": len(tasks),
+        "tasks": tasks,
+        "classroom_last_sync_local_time": classroom.get("classroom_last_sync"),
+        "classroom_problem": classroom.get("classroom_problem"),
+    }
 
 
 def list_active_alerts(db_path: Path) -> dict[str, Any]:
@@ -67,7 +76,7 @@ def list_active_alerts(db_path: Path) -> dict[str, Any]:
     )
     for row in rows:
         # Other alert types can quote private messages, so their text stays on this PC.
-        if row["type"] not in {"deadline", "bedtime"}:
+        if row["type"] not in {"deadline", "bedtime", "morning_brief"}:
             row["message"] = "Hidden. Open the MasterControl dashboard to read it."
     return {"shown": len(rows), "alerts": rows}
 
@@ -96,7 +105,10 @@ def get_machine_status(_db_path: Path) -> dict[str, Any]:
 
 TOOLS: dict[str, tuple[str, Callable[[Path], dict[str, Any]]]] = {
     "list_open_tasks": (
-        "List the owner's unfinished local tasks (not Google Classroom), nearest deadline first.",
+        (
+            "List the owner's unfinished tasks, nearest deadline first. Includes Google Classroom "
+            "work once connected; report classroom_problem and an old sync time."
+        ),
         list_open_tasks,
     ),
     "list_active_alerts": ("List alerts the owner has not acknowledged.", list_active_alerts),

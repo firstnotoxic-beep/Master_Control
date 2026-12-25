@@ -9,7 +9,7 @@ OpenClaw is the chat window. MasterControl keeps permissions, approvals, and the
 
 | Tool | Returns |
 |---|---|
-| `list_open_tasks` | Unfinished local tasks and deadlines |
+| `list_open_tasks` | Unfinished tasks and deadlines, including Classroom work and links once connected |
 | `list_active_alerts` | Alerts. Text of alerts that may quote private messages is hidden |
 | `list_pending_approvals` | Action name, risk, and time. Request contents are not included |
 | `get_machine_status` | CPU, RAM, and GPU values. Program names are not included |

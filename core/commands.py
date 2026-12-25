@@ -7,6 +7,7 @@ from pathlib import Path
 
 from core.alerts import AlertEngine, set_alert_setting
 from core.approval import create_approval
+from core.brief import build_brief
 from core.db import DEFAULT_DB_PATH, execute, fetch_all, init_db
 from core.modes import ModeConfigError, plan_mode
 from core.permissions import requires_approval, risk_for_action
@@ -64,7 +65,7 @@ def handle_command(
         action, details = "help", "แสดงคำสั่งที่รองรับ"
         result["message"] = (
             "status, alerts status, snooze <alert_id> <15|30|60>, ack <alert_id>, "
-            "vacation on/off, skip bedtime, add task <รายละเอียด> [due YYYY-MM-DD HH:MM], done task <id>, list tasks, gaming mode, "
+            "vacation on/off, skip bedtime, add task <รายละเอียด> [due YYYY-MM-DD HH:MM], done task <id>, list tasks, brief, gaming mode, "
             "focus mode, mode status, restore mode [session_id], top processes, skills, "
             "skill enable NAME, run task_list.add {\"description\":\"...\"}, "
             "run task_list.list {}, run task_list.done {\"task_id\":1}, "
@@ -87,6 +88,9 @@ def handle_command(
         result["message"] = f"เพิ่ม task แล้ว: {description}"
         if due_at:
             result["message"] += f" (ส่ง {due_at[:16].replace('T', ' ')})"
+    elif lowered == "brief":
+        action = "brief"
+        result["message"] = build_brief(datetime.now(), db_path)
     elif lowered.startswith("done task "):
         action, details = "done_task", lowered[10:].strip()
         if not details.isdecimal():

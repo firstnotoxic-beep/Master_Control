@@ -48,11 +48,27 @@ Tested with mocks. The today page and a second scheduler process were also tried
 - Skill Python is imported only when an authorised action starts. Enabling a Skill checks its syntax and required functions without running it.
 - `restore_mode` and `config_restore` approvals work once.
 
-The scheduler does not start with Windows by itself. No reminder is sent while the PC is off or asleep.
+The scheduler starts with Windows only after `python -m core.startup on`. No reminder is sent while the PC is off or asleep.
 
 - [ ] Start `python -m core.scheduler`, add a task due in one hour, and confirm a Windows toast and a Discord message on the phone.
 - [ ] Start a second scheduler; confirm it exits and says one is already running.
 - [ ] After OpenClaw is installed as a background service, confirm Gaming Mode stops it, RAM is freed, and restore brings it back.
+
+## Classroom and morning brief, round 3 (UNVERIFIED on Windows)
+
+This is the last part of the first release (master plan §7.1). It was tested with mocks, and once end to end on Linux against a local fake Google server. It has never used a real Google account. Setup: [CLASSROOM.md](CLASSROOM.md).
+
+- `python -m core.classroom connect` signs in with two read-only scopes. The refresh token is stored in `.env` only.
+- The scheduler syncs every 30 minutes. A failed sync keeps the old tasks and shows the problem. The database is now schema v5.
+- A rule-based morning brief is sent once a day at 07:00, or when the PC is first on before noon. `brief` shows it at any time. Settings: `[morning_brief]` in `config/alerts.toml`.
+- A task due within 24 hours is announced once a day. Reminders repeat only in the last two hours. Previously they repeated every 15 minutes for up to 20 messages per task.
+- `python -m core.startup on` starts the reminders at Windows sign-in; `off` stops that.
+- Fixed: a failed Discord message stored the webhook URL in the database and the log. An owner who saw Discord failures before this fix should create a new webhook.
+
+- [ ] Back up `data/mastercontrol.db`, start the dashboard, and confirm old tasks remain after the v5 upgrade.
+- [ ] Connect the school account and compare titles, Thai deadlines, and status with Classroom.
+- [ ] Run `python -m core.startup on`, sign in to Windows again, and confirm the today page shows no reminder warning.
+- [ ] Confirm the morning brief arrives in Windows and Discord.
 
 ## Dashboard redesign (UNVERIFIED on Windows)
 

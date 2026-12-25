@@ -8,6 +8,7 @@ import streamlit as st
 from app.ui import ALERT_TITLES, LEVEL_LABELS, label, set_flash
 from core.alerts import AlertEngine, acknowledge_alert, snooze_alert
 from core.approval import pending
+from core.classroom import is_connected, status, sync
 from core.commands import handle_command
 from core.db import DEFAULT_DB_PATH
 from core.scheduler import is_scheduler_running
@@ -30,6 +31,18 @@ if waiting:
         st.page_link("views/approvals.py", label="ไปหน้าอนุมัติ", icon=":material/fact_check:")
 
 st.subheader("งานที่ยังไม่เสร็จ")
+if is_connected():
+    classroom = status(DEFAULT_DB_PATH)
+    last_sync = (classroom["last_sync"] or "ยังไม่เคย").replace("T", " ")[:16]
+    sync_col, button_col = st.columns([4, 1], vertical_alignment="center")
+    sync_col.caption(f"ซิงก์ Classroom ล่าสุด: {last_sync}")
+    if button_col.button("ซิงก์ตอนนี้", width="stretch"):
+        with st.spinner("กำลังอ่าน Classroom"):
+            result = sync(DEFAULT_DB_PATH)
+        set_flash(result["ok"], result["message"])
+        st.rerun()
+    if classroom["problem"]:
+        st.warning(classroom["problem"])
 tasks = open_tasks(DEFAULT_DB_PATH)
 if not tasks:
     st.caption("ไม่มีงานค้าง")
@@ -43,6 +56,8 @@ for task in tasks:
         overdue = bool(due_at) and due_at <= now.isoformat()
         due_text = f"ส่ง {due_at[:16].replace('T', ' ')}" if due_at else "ไม่มีกำหนด"
         text_col.caption(due_text + (" (เลยกำหนดแล้ว)" if overdue else ""))
+        if task["link"]:
+            text_col.link_button("เปิดใน Classroom", task["link"], type="tertiary")
         if done_col.button("เสร็จแล้ว", key=f"done-{task['id']}", width="stretch"):
             result = handle_command(f"done task {task['id']}", DEFAULT_DB_PATH)
             set_flash(result["ok"], result["message"])
@@ -61,7 +76,7 @@ with st.form("task-form", clear_on_submit=True, border=False):
 
 st.subheader("การเตือน")
 if not is_scheduler_running(DEFAULT_DB_PATH):
-    st.warning("ตัวเตือนยังไม่ทำงาน จึงจะไม่มีการเตือนกำหนดส่ง เปิดด้วยคำสั่ง python -m core.scheduler")
+    st.warning("ตัวเตือนยังไม่ทำงาน จึงจะไม่มีการเตือนกำหนดส่ง เปิดด้วยคำสั่ง python -m core.scheduler หรือให้เริ่มพร้อม Windows ด้วย python -m core.startup on")
 alerts = AlertEngine(DEFAULT_DB_PATH).active_events()
 if not alerts:
     st.caption("ไม่มีการเตือนที่ค้างอยู่")

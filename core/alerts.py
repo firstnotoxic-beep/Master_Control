@@ -9,6 +9,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
+from core.brief import build_brief
 from core.db import DEFAULT_DB_PATH, execute, fetch_all, fetch_one, init_db
 from core.notify import NotificationLevel, send_notification
 
@@ -39,6 +40,7 @@ def load_alert_config(config_path: str | Path = DEFAULT_CONFIG_PATH) -> dict[str
             config = tomllib.load(config_file)
     except (OSError, tomllib.TOMLDecodeError) as error:
         raise ValueError(f"อ่าน alerts config ไม่ได้: {error}") from error
+    _parse_time(str(config.setdefault("morning_brief", {}).get("time", "07:00")))
     bedtime = config.setdefault("bedtime", {})
     _parse_time(str(bedtime.get("time", "22:15")))
     quiet = config.setdefault("quiet_hours", {})
@@ -90,7 +92,12 @@ class AlertEngine:
     def evaluate(self, now: datetime | None = None) -> list[int]:
         current = now or self.clock()
         config = load_alert_config(self.config_path)
+        self._expire_old_events(current)
         event_ids: list[int] = []
+        if config.get("morning_brief", {}).get("enabled", True):
+            event_id = self._evaluate_morning_brief(current, config)
+            if event_id:
+                event_ids.append(event_id)
         if config.get("bedtime", {}).get("enabled", False):
             event_id = self._evaluate_bedtime(current, config)
             if event_id:
@@ -98,6 +105,35 @@ class AlertEngine:
         if config.get("deadline", {}).get("enabled", True):
             event_ids.extend(self._evaluate_deadlines(current, config))
         return event_ids
+
+    def _expire_old_events(self, now: datetime) -> None:
+        """Clear reminders of earlier days; messages from people stay until read."""
+        execute(
+            """
+            UPDATE alert_events SET status = 'expired'
+            WHERE status = 'active' AND event_date < ?
+              AND rule_id NOT IN (SELECT id FROM alert_rules WHERE rule_type = 'vip')
+            """,
+            (now.date().isoformat(),),
+            self.db_path,
+        )
+
+    def _evaluate_morning_brief(self, now: datetime, config: dict[str, Any]) -> int | None:
+        hour, minute = _parse_time(str(config.get("morning_brief", {}).get("time", "07:00")))
+        # A PC that is switched on in the afternoon does not need a morning summary.
+        if not hour * 60 + minute <= now.hour * 60 + now.minute < max(12 * 60, hour * 60 + minute + 60):
+            return None
+        return self._emit(
+            "morning_brief",
+            f"morning_brief:{now.date().isoformat()}",
+            "Morning brief",
+            build_brief(now, self.db_path),
+            NotificationLevel.NORMAL,
+            now,
+            24 * 60,
+            1,
+            bypass_quiet=False,
+        )
 
     def process_vip(self, sender: str, message: str, now: datetime | None = None) -> int | None:
         current = now or self.clock()
@@ -171,7 +207,8 @@ class AlertEngine:
                 f"{task['description']} เหลือเวลา {max(0, int(remaining.total_seconds() // 60))} นาที",
                 level,
                 now,
-                int(deadline.get("interval_minutes", 15)),
+                # Early notice comes once a day; only close deadlines repeat.
+                24 * 60 if level == NotificationLevel.NORMAL else int(deadline.get("interval_minutes", 15)),
                 int(deadline.get("daily_max", 20)),
                 bypass_quiet=level == NotificationLevel.CRITICAL,
             )
