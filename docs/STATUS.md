@@ -49,7 +49,7 @@ The single long page is now four Thai pages: today, machine, approvals, and syst
 `core/mcp_server.py` gives OpenClaw four read-only tools. The locked example config and the test evidence are in [OPENCLAW.md](OPENCLAW.md). The §6.3 gate is PARTIAL: read-only use is proven only on Linux with a fake model. No action tools exist.
 
 - [ ] On the owner's PC, validate the locked config, probe the connector, and confirm a request to run a command is refused.
-- [ ] Measure OpenClaw CPU and RAM use while idle and while gaming.
+- [ ] Measure OpenClaw CPU and RAM use on Windows. On Linux it used about 1.1 GB of RAM while idle, so it must not stay on during games.
 
 ## CI
 - Workflow: `.github/workflows/ci.yml`.

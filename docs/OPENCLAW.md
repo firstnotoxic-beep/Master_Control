@@ -47,3 +47,31 @@ Tested on 2026-12-25 with OpenClaw 2026.12.20 on Linux, sample data, and a scrip
 | Model calls `exec` through `dispatch_action` | Not tested | Blocked |
 
 Not tested: Windows, a real model, the Control UI, plugins, CPU/RAM use while idle or gaming, updates, and rollback. Do not add action tools until these pass.
+
+## Target: one window on PC, phone, and tablet
+
+The owner wants OpenClaw to be the daily window on every device, including approvals. MasterControl stays in the background, and its dashboard is the fallback.
+
+An approval prototype was tested on 2026-12-25 with the same OpenClaw version, a fake tool, and a fake model. It is not in this repository.
+
+| Check | Result |
+|---|---|
+| Approve in chat at phone size (412 px browser) | Tool ran once |
+| Deny in chat at tablet size (1280 px browser) | Tool did not run |
+| Second connected device | Saw the same request; it closed after the decision |
+| Request says Notepad, model asks for `chrome.exe` | The card showed `chrome.exe` |
+| No approval device connected | Blocked |
+| Approval plugin did not load, plain tool | **Tool ran without approval** |
+| Approval plugin missing, tool requires proof | Refused |
+
+Rules for a real version:
+
+1. OpenClaw must not be the only gate. MasterControl refuses an action without a single-use proof bound to the exact parameters. The plugin adds that proof, and OpenClaw releases it only after approval.
+2. The card text comes from the real parameters, never from the model.
+3. Offer only "Allow once" and "Deny".
+
+Open problems:
+
+- The Gateway used about 1.1 GB of RAM while idle on Linux with only three plugins loaded, and about 1.7 GB or more just after startup. This breaks the near-zero rule while gaming, so the Gateway must stop during games or run on another device.
+- Phones and tablets work only while the Gateway host is on.
+- Not tested: the Android app, Samsung devices, Tailscale, request expiry, and any attempt to steal the proof key.
