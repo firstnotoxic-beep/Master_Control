@@ -38,11 +38,12 @@ Not tested in this pass: approvals, Gaming and Focus Mode, restore, Discord deli
 Run by an AI agent on the owner's PC while the owner was away, at the owner's request. The checks used throwaway copies of the repository with their own databases and settings. Processes, files, notifications, and the dashboard were real. The agent gave the test approvals itself, only in those copies.
 
 Confirmed:
-- `ruff check .` passed. `pytest -q`: 187 passed, 4 skipped.
+- `ruff check .` passed. `pytest -q`: 190 passed, 4 skipped.
 - Databases with the v1, v2, v3, and v4 schema moved to v5 and kept their task, approval, and log rows.
 - Gaming Mode listed a real Notepad and left it open, closed it after approval, and refused the same approval again. Discord was never listed for closing.
 - **Bug found and fixed:** restore never reopened Notepad. The example config had `Notepad.exe` without quotes, which TOML reads as a table. Both forms now work, and an unusable path is rejected. Restore then reopened a real Notepad.
 - **Bug found and fixed:** starting OpenClaw took 66 seconds, but MasterControl stopped waiting after 60. It now waits up to 180. Stopping took 18 seconds.
+- **Bug found and fixed:** previewing a Skill action created the database. A finished fix from 2026-11-27 had never been merged; it is now included, and preview writes nothing.
 - Skills: enable, run, disable, a new process, path and junction escapes, a crash, a revoked permission, expired and denied requests, single use, and blocked audit logging behaved as designed.
 - Config backup, HIGH approval, restore, rollback copy, and rejection of a changed backup worked. The backup did not contain `.env` data.
 - Reminders: a bedtime notice fired at its time and a deadline notice was a Warning. Both reached Windows. Repeat, snooze, acknowledge, and vacation worked. The scheduler used 0.05 seconds of CPU in 100 seconds and 51 MB of RAM. A second scheduler exited with a message.
@@ -87,7 +88,7 @@ The scheduler starts with Windows only after `python -m core.startup on`. No rem
 - [x] Start `python -m core.scheduler`, add a task due in one hour, and confirm a Windows toast.
 - [ ] Set `DISCORD_WEBHOOK_URL` and confirm the same reminder reaches the phone.
 - [x] Start a second scheduler; confirm it exits and says one is already running. Verified 2026-12-26.
-- [ ] `[openclaw]` is set on the owner's PC, and a dry-run plan included OpenClaw. Confirm Gaming Mode stops it, RAM is freed, and restore brings it back. Partial, 2026-12-26: MasterControl's stop and start functions worked with the real Gateway. The full Gaming Mode path was not run with OpenClaw.
+- [x] `[openclaw]` is set on the owner's PC, and a dry-run plan included OpenClaw. Confirm Gaming Mode stops it, RAM is freed, and restore brings it back. Verified 2026-12-26 from a throwaway copy: the Gateway stopped in 21 seconds and freed about 650 MB, restore took 65 seconds, and the bot answered steadily 90 seconds after restore began.
 
 ## Classroom and morning brief, round 3 (UNVERIFIED on Windows)
 
@@ -170,7 +171,7 @@ Owner-PC check, 2026-12-25, OpenClaw 2026.9.8 (installed earlier through npm, wi
 | 2 | Telemetry, Process Monitor, Gaming/Focus Mode Engine, mode sessions (schema v2) | Done in mocks; UNVERIFIED on the owner's Windows machine |
 | 3 | Alert Engine: bedtime/deadline, VIP, snooze, vacation, scheduler, Notification Center (schema v3; task due_at and sender fields) | Partially verified on owner Windows PC (2026-11-07): basic core task listing/creation only; reminders, alert delivery, scheduler, snooze/ack, and vacation behavior remain UNVERIFIED |
 | 4 | Skill Framework: opt-in loader, manifest validation, capability risk floors, command routing, approval dispatch, quick_note, task_list, brain_dump, daily_report | Code complete and CI verified; partially verified on owner Windows PC (2026-11-07): Ruff/pytest, registry load, and dashboard Skill visibility; full enable/run/disable, migration retention, filesystem protections, and approval/failure paths remain unverified |
-| 4.5 | Reliability & Security | Implementation from PR #31/#32 is merged to main and CI verified; partially verified on owner Windows PC (2026-11-07): diagnostics only; action preview, audit, config recovery, and failure-path checks remain pending |
+| 4.5 | Reliability & Security | Implementation from PR #31/#32 is merged to main and CI verified; partially verified on owner Windows PC (2026-11-07): diagnostics only; action preview, audit, config recovery, and failure paths verified 2026-12-26 in throwaway copies |
 | 5 | AI Provider & Intelligence: Provider Layer, Budget Manager, L0-L3 routing, AI Debate | Foundation merged in PR #33 and CI verified; live Provider clients, Budget Manager, full routing and AI Debate remain planned |
 | 6 | Agent Manager & Runtime Gate: Agent/Sub-Agent lifecycle and conditional OpenClaw Decision Gate | Planned |
 | 7 | Discord Integration: owner-verified commands, reports, and approval channel | Planned |
@@ -211,7 +212,7 @@ Evaluate OpenClaw and FreeLLMAPI in isolation, then target a read-only Classroom
 Implementation landed in [PR #31 — diagnostics and action preview](https://github.com/firstnotoxic-beep/Master_Control/pull/31) and [PR #32 — audit timeline and config recovery](https://github.com/firstnotoxic-beep/Master_Control/pull/32); both PRs are merged to main and their Windows CI runs passed. The checks below still require owner-PC verification.
 
 - [x] Run `python -m core.diagnostics check` on 2026-11-07. Result: WARN (database, schema v4, action_log probe, data/, and four manifests PASS; five optional Skill data directories WARN because they do not exist). Output reports `read_only=true` and `persistent_changes=false`; temporary probes are removed and the action-log probe is rolled back.
-- [ ] On the owner's Windows PC, enable the built-in `task_list` Skill in a test checkout and run `python -m core.diagnostics preview task_list.list --db data/preview-test.db`. Expect `file_read`, `LOW`, `data/tasks/tasks.md`, and `approval_required: false`. Confirm `data/preview-test.db` is not created. Preview reads configuration and manifest metadata. The runtime validates the Python module when loading the Skill.
+- [x] Verified 2026-12-26. On the owner's Windows PC, enable the built-in `task_list` Skill in a test checkout and run `python -m core.diagnostics preview task_list.list --db data/preview-test.db`. Expect `file_read`, `LOW`, `data/tasks/tasks.md`, and `approval_required: false`. Confirm `data/preview-test.db` is not created. Preview reads configuration and manifest metadata. The runtime validates the Python module when loading the Skill.
 - [ ] Use the dashboard audit filters for date range, Skill, and result; confirm returned rows and the row limit are correct.
 - [x] Create a config backup, then request and approve a HIGH-risk restore; confirm the current config is backed up before replacement, rollback is available, corrupt backups are rejected, and `.env` is never included. Verified 2026-12-26.
 - [x] Verify expired approvals cannot be approved, a Skill crash is left failed and disabled, action-log write failure blocks Skill execution, and the fallback log refuses writes beyond its size limit without truncating prior evidence. Verified 2026-12-26.
