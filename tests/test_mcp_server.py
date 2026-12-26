@@ -40,13 +40,13 @@ def rows(db, sql):
     return [tuple(row) for row in fetch_all(sql, db_path=db)]
 
 
-def test_only_task_tools_can_write(db):
+def test_only_task_and_reminder_tools_can_write(db):
     tools = {tool["name"]: tool for tool in rpc(db, "tools/list")["result"]["tools"]}
     assert {name for name, tool in tools.items() if tool["annotations"]["readOnlyHint"]} == {
-        "list_open_tasks", "list_active_alerts", "list_pending_approvals", "get_machine_status",
+        "list_open_tasks", "list_reminders", "list_active_alerts", "list_pending_approvals", "get_machine_status",
     }
     assert {name for name, tool in tools.items() if not tool["annotations"]["readOnlyHint"]} == {
-        "add_task", "complete_task", "remove_task",
+        "add_task", "complete_task", "remove_task", "add_reminder", "cancel_reminder",
     }
     assert all(tool["inputSchema"]["additionalProperties"] is False for tool in tools.values())
 
@@ -119,6 +119,37 @@ def test_removed_task_leaves_the_list_but_stays_in_the_database(db):
         (f"#{task_id} ส่งบทคัดย่อ", "LOW", "openclaw")
     ]
     assert call(db, "add_task", description="ส่งบทคัดย่อ")["added"] is True
+
+
+def test_reminder_is_saved_logged_and_not_duplicated(db):
+    reminder = {"text": "กินยา", "remind_local_time": "2099-01-02 20:00"}
+    first, second = call(db, "add_reminder", **reminder), call(db, "add_reminder", **reminder)
+    assert (first["added"], second["added"], second["id"]) == (True, False, first["id"])
+    assert first["remind_local_time"] == "2099-01-02T20:00:00"
+    listed = call(db, "list_reminders")
+    assert [item["text"] for item in listed["reminders"]] == ["กินยา"]
+    assert "local_time_now" in listed
+    assert call(db, "list_open_tasks")["total"] == 0
+
+    refused(db, "cancel_reminder", id=first["id"], text="อย่างอื่น")
+    assert call(db, "cancel_reminder", id=first["id"], text="กินยา")["cancelled"] is True
+    refused(db, "cancel_reminder", id=first["id"], text="กินยา")
+    assert call(db, "list_reminders")["reminders"] == []
+    assert rows(db, "SELECT action, risk_level, actor FROM action_log") == [
+        ("add_reminder", "LOW", "openclaw"), ("cancel_reminder", "LOW", "openclaw"),
+    ]
+
+
+@pytest.mark.parametrize("when", ["", "2099-01-02", "พรุ่งนี้ 20:00", "2001-01-01 09:00", "2099-01-02 25:00"])
+def test_reminder_needs_a_clear_future_time(db, when):
+    assert "local time now" in refused(db, "add_reminder", text="x", remind_local_time=when)
+    assert call(db, "list_reminders")["reminders"] == []
+
+
+def test_reminder_can_be_added_right_after_an_update_from_the_old_database(db):
+    execute("DROP TABLE reminders", db_path=db)
+    execute("UPDATE settings SET value = '5' WHERE key = 'schema_version'", db_path=db)
+    assert call(db, "add_reminder", text="x", remind_local_time="2099-01-02 20:00")["added"] is True
 
 
 def test_long_task_can_be_finished_with_the_text_that_was_listed(db):

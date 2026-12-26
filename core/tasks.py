@@ -30,7 +30,7 @@ def parse_due(text: str, now: datetime) -> str:
     if due.year >= 2400:
         raise ValueError("กรุณาใช้ปี ค.ศ. เช่น 2026")
     if due <= now:
-        raise ValueError("กำหนดส่งนี้ผ่านไปแล้ว")
+        raise ValueError("เวลานี้ผ่านไปแล้ว")
     return due.isoformat()
 
 

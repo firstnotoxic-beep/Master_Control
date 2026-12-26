@@ -1,4 +1,4 @@
-<!-- วิธีต่อ OpenClaw กับ MasterControl ให้อ่านข้อมูล เพิ่มงาน ปิดงาน และเอางานออก -->
+<!-- วิธีต่อ OpenClaw กับ MasterControl ให้อ่านข้อมูล จัดการงาน และตั้งเตือน -->
 # OpenClaw integration (trial)
 
 OpenClaw is the chat window. MasterControl keeps its own permissions, approvals, and audit log. The owner approves MasterControl requests only in its dashboard. OpenClaw's own `run_command` is approved in Telegram, outside MasterControl.
@@ -10,29 +10,32 @@ OpenClaw is the chat window. MasterControl keeps its own permissions, approvals,
 | Tool | Returns |
 |---|---|
 | `list_open_tasks` | Unfinished tasks and deadlines, including Classroom work and links once connected |
+| `list_reminders` | One-time reminders that have not been sent |
 | `list_active_alerts` | Alerts. Text of alerts that may quote private messages is hidden |
 | `list_pending_approvals` | Action name, risk, and time. Request contents are not included |
 | `get_machine_status` | CPU, RAM, and GPU values. Program names are not included |
 
-Three more tools change tasks. All are LOW risk, so they run without an approval card:
+Five more tools change tasks and reminders. All are LOW risk, so they run without an approval card:
 
 | Tool | Does |
 |---|---|
 | `add_task` | Adds one task with an optional local deadline. A past or unclear deadline is refused. The same open task is not added twice |
 | `complete_task` | Marks one task as done. The id and the text must both match an open task |
 | `remove_task` | Takes one task off the list, with the same check. The row stays in the database as `cancelled` |
+| `add_reminder` | Sets one notice at an exact local time. A past or unclear time is refused, and a repeated call adds nothing |
+| `cancel_reminder` | Cancels one waiting reminder. The id and the text must both match |
 
-Every change is read back and written to the audit log with the actor `openclaw`. If one of these actions is ever raised to MEDIUM, its tool refuses to run. The model decides when to call these tools, so a wrong request can still add, finish, or remove a task by mistake. Check with `/todo`.
+Every change is read back and written to the audit log with the actor `openclaw`. If one of these actions is ever raised to MEDIUM, its tool refuses to run. The model decides when to call these tools, so a wrong request can still change a task or reminder by mistake. Check tasks with `/todo`.
 
-A deadline is when the work is due, not the time of a single reminder. By default the first reminder comes up to 24 hours before, then every 15 minutes in the last two hours.
+A deadline is when the work is due. By default the first notice comes up to 24 hours before, then every 15 minutes in the last two hours. A reminder is sent once, at its own time.
 
-No tool can erase a task from the database, or request or approve an action. Results go to the model that OpenClaw uses, so **a cloud model receives the task descriptions**. Reads are not written to the audit log.
+No tool can erase a task from the database, or request or approve an action. Results go to the model that OpenClaw uses, so **a cloud model receives the task and reminder text**. Reads are not written to the audit log.
 
 ## Lock OpenClaw first
 
 By default, OpenClaw can run commands on its host without asking, which bypasses MasterControl. `config/openclaw.example.json` stops this:
 
-- `gatewayPolicy.allow` is a hard limit that lists only the seven tools above.
+- `gatewayPolicy.allow` is a hard limit that lists only the ten tools above.
 - `deny`, `exec`, and `elevated` turn off shell, file, browser, and automation tools.
 - `bind: loopback` keeps the Gateway on this PC.
 

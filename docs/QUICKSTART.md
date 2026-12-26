@@ -21,7 +21,7 @@ python -c "from core.db import init_db; init_db()"
 python -m streamlit run app/dashboard.py
 ```
 
-The database is `data/mastercontrol.db` (schema v5). The dashboard has four pages: วันนี้ (commands, tasks, alerts), เครื่อง (telemetry and modes), อนุมัติ (pending approvals), and ระบบ (Skills, config backups, and history).
+The database is `data/mastercontrol.db` (schema v6). The dashboard has four pages: วันนี้ (commands, tasks, alerts), เครื่อง (telemetry and modes), อนุมัติ (pending approvals), and ระบบ (Skills, config backups, and history).
 
 Open a second PowerShell window for reminders, and keep it open:
 
@@ -29,7 +29,9 @@ Open a second PowerShell window for reminders, and keep it open:
 python -m core.scheduler
 ```
 
-It reminds you about tasks with a deadline. Add one on the วันนี้ page, or run `python -m core.cli "add task Physics homework due 2026-12-30 18:00"`. For reminders on your phone, set `DISCORD_WEBHOOK_URL` in `.env`.
+It reminds you about tasks with a deadline. Add one on the วันนี้ page, or run `python -m core.cli "add task Physics homework due 2026-12-30 18:00"`. For one notice at an exact time, run `python -m core.cli "remind Take medicine at 2026-12-30 20:00"`.
+
+For reminders on your phone, set `DISCORD_WEBHOOK_URL` in `.env`. As a backup for when Discord fails, also set `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID`. Then run `python -m core.notify` to test both, and restart the scheduler.
 
 To start reminders without a window each time you sign in to Windows, run `python -m core.startup on`. To undo it, run `python -m core.startup off`.
 

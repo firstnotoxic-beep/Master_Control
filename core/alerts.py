@@ -12,9 +12,11 @@ from typing import Any
 from core.brief import build_brief
 from core.db import DEFAULT_DB_PATH, execute, fetch_all, fetch_one, init_db
 from core.notify import NotificationLevel, send_notification
+from core.reminders import mark_sent, waiting_reminders
 
 LOGGER = logging.getLogger(__name__)
 DEFAULT_CONFIG_PATH = Path("config/alerts.toml")
+LATE_AFTER = timedelta(minutes=5)
 
 
 def _parse_time(value: str) -> tuple[int, int]:
@@ -91,9 +93,10 @@ class AlertEngine:
 
     def evaluate(self, now: datetime | None = None) -> list[int]:
         current = now or self.clock()
-        config = load_alert_config(self.config_path)
         self._expire_old_events(current)
-        event_ids: list[int] = []
+        # Before the config is read, so that a typo there cannot stop these.
+        event_ids = self._evaluate_reminders(current)
+        config = load_alert_config(self.config_path)
         if config.get("morning_brief", {}).get("enabled", True):
             event_id = self._evaluate_morning_brief(current, config)
             if event_id:
@@ -117,6 +120,31 @@ class AlertEngine:
             (now.date().isoformat(),),
             self.db_path,
         )
+
+    def _evaluate_reminders(self, now: datetime) -> list[int]:
+        """Send each one-time reminder once, also when the PC was off at that time."""
+        result: list[int] = []
+        for reminder in waiting_reminders(self.db_path):
+            remind_at = datetime.fromisoformat(reminder["remind_at"])
+            if remind_at > now:
+                break  # The list is in time order.
+            late = now - remind_at > LATE_AFTER
+            event_id = self._emit(
+                "reminder",
+                f"reminder:{reminder['id']}",
+                "เตือนช้า" if late else "เตือน",
+                reminder["text"] + (f"\n(ตั้งไว้ {remind_at:%d/%m %H:%M})" if late else ""),
+                # Not critical: that level opens a window, which can interrupt a game.
+                NotificationLevel.WARNING,
+                now,
+                24 * 60,
+                1,
+                bypass_quiet=True,
+            )
+            mark_sent(reminder["id"], self.db_path)
+            if event_id:
+                result.append(event_id)
+        return result
 
     def _evaluate_morning_brief(self, now: datetime, config: dict[str, Any]) -> int | None:
         hour, minute = _parse_time(str(config.get("morning_brief", {}).get("time", "07:00")))
@@ -204,7 +232,7 @@ class AlertEngine:
         )
 
     def _evaluate_deadlines(self, now: datetime, config: dict[str, Any]) -> list[int]:
-        deadline = config["deadline"]
+        deadline = config.get("deadline", {})
         result: list[int] = []
         for task in fetch_all(
             "SELECT id, description, due_at FROM tasks WHERE status NOT IN ('completed', 'done', 'cancelled') AND due_at IS NOT NULL",

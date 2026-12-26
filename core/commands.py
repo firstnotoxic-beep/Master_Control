@@ -11,6 +11,12 @@ from core.brief import build_brief
 from core.db import DEFAULT_DB_PATH, execute, fetch_all, init_db
 from core.modes import ModeConfigError, plan_mode
 from core.permissions import requires_approval, risk_for_action
+from core.reminders import (
+    add_reminder,
+    cancel_reminder,
+    parse_remind_at,
+    waiting_reminders,
+)
 from core.tasks import add_task, complete_task, due_soon, parse_task, remove_task
 
 
@@ -65,7 +71,7 @@ def handle_command(
         action, details = "help", "แสดงคำสั่งที่รองรับ"
         result["message"] = (
             "status, alerts status, snooze <alert_id> <15|30|60>, ack <alert_id>, "
-            "vacation on/off, skip bedtime, add task <รายละเอียด> [due YYYY-MM-DD HH:MM], done task <id>, remove task <id>, list tasks, brief, gaming mode, "
+            "vacation on/off, skip bedtime, add task <รายละเอียด> [due YYYY-MM-DD HH:MM], done task <id>, remove task <id>, list tasks, remind <ข้อความ> at YYYY-MM-DD HH:MM, list reminders, cancel reminder <id>, brief, gaming mode, "
             "focus mode, mode status, restore mode [session_id], top processes, skills, "
             "skill enable NAME, run task_list.add {\"description\":\"...\"}, "
             "run task_list.list {}, run task_list.done {\"task_id\":1}, "
@@ -107,6 +113,31 @@ def handle_command(
         if description is None:
             return {"ok": False, "action": action, "message": "ไม่พบงานนี้"}
         result["message"] = f"เอางานออกแล้ว: {description}"
+    elif lowered.startswith("remind "):
+        action, details = "add_reminder", raw[7:].strip()
+        reminder_text, separator, when = details.rpartition(" at ")
+        if not separator or not reminder_text.strip():
+            return {"ok": False, "action": action, "message": "ใช้ remind <ข้อความ> at YYYY-MM-DD HH:MM"}
+        try:
+            remind_at = parse_remind_at(when, datetime.now())
+        except ValueError as error:
+            return {"ok": False, "action": action, "message": str(error)}
+        add_reminder(reminder_text.strip(), remind_at, db_path)
+        result["message"] = f"จะเตือน {remind_at[:16].replace('T', ' ')}: {reminder_text.strip()}"
+    elif lowered.startswith("cancel reminder "):
+        action, details = "cancel_reminder", lowered[16:].strip()
+        if not details.isdecimal():
+            return {"ok": False, "action": action, "message": "ใช้ cancel reminder <id>"}
+        cancelled = cancel_reminder(int(details), db_path)
+        if cancelled is None:
+            return {"ok": False, "action": action, "message": "ไม่พบการเตือนที่รออยู่"}
+        result["message"] = f"ยกเลิกการเตือนแล้ว: {cancelled}"
+    elif lowered == "list reminders":
+        action, details = "list_reminders", "แสดงการเตือนที่รออยู่"
+        waiting = waiting_reminders(db_path)
+        result["reminders"] = [dict(item) for item in waiting]
+        lines = [f"#{item['id']} {item['remind_at'][:16].replace('T', ' ')} {item['text']}" for item in waiting]
+        result["message"] = "\n".join([f"มีการเตือนที่รออยู่ {len(waiting)} รายการ", *lines])
     elif lowered == "list tasks":
         action, details = "list_tasks", "แสดงรายการ task"
         tasks = fetch_all(
