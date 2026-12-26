@@ -54,7 +54,7 @@ Confirmed:
 
 Known behavior: a Skill that rejects its input, such as a wrong file name, is disabled until it is enabled again.
 
-Still open: Discord delivery (no webhook is set), a real Classroom account, LINE and Instagram, approval through Telegram, and a real Windows sign-in.
+Still open: Discord delivery (no webhook is set), a real Classroom account, LINE and Instagram, and approval through Telegram.
 
 ## Security and reliability fixes, round 1 (UNVERIFIED on Windows)
 
@@ -103,7 +103,7 @@ This is the last part of the first release (master plan §7.1). It was tested wi
 
 - [x] Back up `data/mastercontrol.db`, start the dashboard, and confirm old tasks remain after the v5 upgrade.
 - [ ] Connect the school account and compare titles, Thai deadlines, and status with Classroom.
-- [ ] `python -m core.startup on` was run on the owner's PC on 2026-12-25. Sign in to Windows again and confirm the today page shows no reminder warning.
+- [ ] `python -m core.startup on` was run on the owner's PC on 2026-12-25. The scheduler started by itself after a restart on 2026-12-26. Still confirm that the today page shows no reminder warning.
 - [ ] Confirm the morning brief arrives in Windows and Discord.
 
 ## Urgent message notices, trial (UNVERIFIED with LINE and Instagram)
@@ -124,7 +124,7 @@ The single long page is now four Thai pages: today, machine, approvals, and syst
 
 ## OpenClaw read-only connector (UNVERIFIED on Windows)
 
-`core/mcp_server.py` gives OpenClaw four read-only tools. The locked example config and the test evidence are in [OPENCLAW.md](OPENCLAW.md). The §6.3 gate is PARTIAL: read-only use is proven only on Linux with a fake model. No action tools exist.
+`core/mcp_server.py` gives OpenClaw four read-only tools. The locked example config and the test evidence are in [OPENCLAW.md](OPENCLAW.md). The §6.3 gate is PARTIAL after tests on Linux and, on 2026-12-26, on the owner's Windows PC. No action tools exist.
 
 Owner-PC check, 2026-12-25, OpenClaw 2026.9.8 (installed earlier through npm, with the owner's own approval plugin and Telegram):
 
@@ -143,7 +143,8 @@ Owner-PC check, 2026-12-25, OpenClaw 2026.9.8 (installed earlier through npm, wi
 - [x] Find why the Gateway stopped answering for minutes. A CPU profile showed 98% of the time in OpenClaw's folder watcher. With `skills.load.watch` set to `false`, 88 of 88 health checks in five minutes answered within 0.07 seconds. See [OPENCLAW.md](OPENCLAW.md).
 - [ ] In Telegram, approve one harmless command and deny another; confirm that only the approved one ran.
 - [ ] Confirm a request to use the built-in command tool is refused.
-- [ ] Measure OpenClaw CPU and RAM use on Windows. On Linux it used about 1.1 GB of RAM while idle, so it must not stay on during games.
+- [x] Measure OpenClaw CPU and RAM use on Windows. Measured 2026-12-26: 1.4% of the PC and 1.9 GB of committed RAM while a game was running, so it must still stop during games.
+- [x] Run the §6.3 gate on Windows with a separate Gateway and scripted models. The result stays PARTIAL: read-only use only. The owner's bot now has a hard list of five allowed tools. See [OPENCLAW.md](OPENCLAW.md).
 
 ## CI
 - Workflow: `.github/workflows/ci.yml`.

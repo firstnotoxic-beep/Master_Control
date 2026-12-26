@@ -36,7 +36,7 @@ On OpenClaw 2026.12.20 (Linux), `mcp probe` worked only while the Gateway was st
 
 ### The owner's existing setup
 
-The owner's PC has OpenClaw 2026.9.8 with Telegram and an approval plugin that adds its own `run_command` tool. Do not apply the whole example there: its `gatewayPolicy.allow` list leaves out `run_command`, and the 2026.9.8 docs do not mention `gatewayPolicy`. Only the `mcp.servers.mastercontrol` entry was added, with `mastercontrol__*` next to `run_command` in `tools.alsoAllow`. The built-in shell and file tools were already denied.
+The owner's PC has OpenClaw 2026.9.8 with Telegram and an approval plugin that adds its own `run_command` tool. Do not apply the whole example there: its `gatewayPolicy.allow` list leaves out `run_command`. Only the `mcp.servers.mastercontrol` entry was added, with `mastercontrol__*` next to `run_command` in `tools.alsoAllow`. The built-in shell and file tools were already denied. After the update to 2026.11.34, `gatewayPolicy` became available and was added with `run_command` in the list (see the decision gate below).
 
 Known limits of that setup:
 
@@ -45,7 +45,7 @@ Known limits of that setup:
 
 ### Fixes on the owner's PC, 2026-12-26
 
-OpenClaw had updated itself to 2026.11.34. Its Gateway then stopped answering for minutes and used a full CPU core. A CPU profile showed 98% of the time in its folder watcher. Setting `skills.load.watch` to `false` in `openclaw.json` stopped this. New or changed skills now need a Gateway restart.
+OpenClaw had been updated from 2026.9.8 to 2026.11.34 the evening before. Its update reports do not say who started the update; automatic updates are off by default and are not turned on in this setup. Its Gateway then stopped answering for minutes and used a full CPU core. A CPU profile showed 98% of the time in its folder watcher. Setting `skills.load.watch` to `false` in `openclaw.json` stopped this. New or changed skills now need a Gateway restart.
 
 A small local plugin in `~/.openclaw/extensions/mastercontrol-todo` adds `/todo`. It calls `list_open_tasks` directly, so the list does not go to a model. It is not in this repository. The bot's own `AGENTS.md` now tells it to check tasks before every answer and to refuse personal files while a cloud model is in use. These two rules depend on the model and are not a security boundary.
 
@@ -88,7 +88,53 @@ Tested on 2026-12-25 with OpenClaw 2026.12.20 on Linux, sample data, and a scrip
 | Model calls `exec` | **Command ran without a prompt** | Blocked |
 | Model calls `exec` through `dispatch_action` | Not tested | Blocked |
 
-Not tested: Windows, a real model, the Control UI, plugins, CPU/RAM use while idle or gaming, updates, and rollback. Do not add action tools until these pass.
+### Windows, 2026-12-26
+
+Tested on the owner's PC with OpenClaw 2026.11.34. A separate Gateway used the owner's tool rules and approval plugin, sample data, and scripted models. The owner's bot was not used for these tests.
+
+| Check | Result |
+|---|---|
+| A chosen model is the one used; a model outside the list is refused | Passed |
+| Free quota runs out | One request, then a clear error. The second provider got no request |
+| Model service returns 503, broken data, or drops the connection | Stopped after 5 to 8 requests and 71 to 92 seconds. The second provider got no request |
+| Model never answers | Gave up after 5 tries, 87 seconds with a 15-second limit. The CLI's own `--timeout` did not stop it earlier |
+| Next question after all these failures | Answered in 8 seconds |
+| `/todo` while the quota is used up | Worked without a model request |
+| Model calls `exec`, `write`, `read`, `process`, `gateway`, `cron`, `web_fetch`, `sessions_list`, `dispatch_action` | All refused as unknown tools |
+| `run_command` deletes a file, or reads outside its sandbox, with nobody to approve | Not run |
+| Tools offered before `gatewayPolicy` | The five expected tools plus `presence` and `session_status` |
+| Tools offered with `gatewayPolicy` | Only the five expected tools |
+
+After a quota error, OpenClaw stops using that provider for about 10 minutes.
+
+`tools.gatewayPolicy` with those five tools and a six-entry `plugins.allow` were then added to the owner's bot. After the restart, `/todo` and a real model gave the same task count, and Telegram reported connected. The old file is `openclaw.json.pre-gate-20261226`.
+
+| Owner's bot | CPU | RAM in use | RAM committed |
+|---|---|---|---|
+| Idle for hours, before the change, 60 s | 0.5% of one core | 127 MB | 1,558 MB |
+| Idle, minutes after the restart, 60 s | 5.1% of one core | 449 MB | 1,760 MB |
+| While the owner played a game, before the change, 100 s | 22% of one core, 1.4% of the PC | 472 MB | 1,895 MB |
+
+The first two rows are not a before-and-after comparison, because memory in use falls while the bot is idle. No memory saving from `plugins.allow` was shown.
+
+| Gate | Result | Reason |
+|---|---|---|
+| Security Boundary | PARTIAL | `run_command` still bypasses MasterControl |
+| Tool Isolation | PASS | Tools outside the allowlist were refused |
+| Permission & Approval | FAIL for actions | `run_command` approvals and results are not in MasterControl's log |
+| Provider & Privacy | PARTIAL | OpenClaw never switched provider, but FreeLLMAPI's `auto` model picks the cloud service itself |
+| Reliability | PASS | Recovered from every tested failure. Cancelling a running answer was not tested |
+| Resource | PARTIAL | Acceptable only because Gaming Mode stops the Gateway |
+| Maintenance | PARTIAL | Going back to an older OpenClaw version was not tested |
+
+The overall result stays **PARTIAL**: read-only use is allowed, and action tools stay off.
+
+Open security items from `openclaw security audit`:
+
+- `openclaw.json`, the credentials folder, and the bot's login database can be changed by the `CodexSandboxUsers` Windows group and read by every account on the PC.
+- Node.js 24.18.0 lacks the December 2026 security fixes. The audit asks for 24.24.0 or newer.
+
+Not tested: the Control UI, approval through Telegram, and version rollback.
 
 ## Target: one window on PC, phone, and tablet
 
