@@ -1,4 +1,4 @@
-# ทดสอบตัวเชื่อม MCP ว่าอ่านได้อย่างเดียวและไม่ส่งข้อมูลส่วนตัวเกินจำเป็น
+# ทดสอบตัวเชื่อม MCP ว่าแก้ได้เฉพาะงาน และไม่ส่งข้อมูลส่วนตัวเกินจำเป็น
 import json
 import sqlite3
 from io import BytesIO
@@ -8,7 +8,8 @@ import pytest
 
 from core import mcp_server
 from core.approval import create_approval
-from core.db import execute, init_db
+from core.db import execute, fetch_all, init_db
+from core.permissions import ACTION_RISK, RiskLevel
 
 
 @pytest.fixture
@@ -23,18 +24,101 @@ def rpc(db, method, **params):
     return mcp_server.handle_message(message, db)
 
 
-def call(db, name):
-    result = rpc(db, "tools/call", name=name)["result"]
-    assert result["isError"] is False
+def call(db, name, **arguments):
+    result = rpc(db, "tools/call", name=name, arguments=arguments)["result"]
+    assert result["isError"] is False, result
     return json.loads(result["content"][0]["text"])
 
 
-def test_only_the_four_read_tools_are_exposed(db):
-    tools = rpc(db, "tools/list")["result"]["tools"]
-    assert {tool["name"] for tool in tools} == {
+def refused(db, name, **arguments):
+    result = rpc(db, "tools/call", name=name, arguments=arguments)["result"]
+    assert result["isError"] is True
+    return result["content"][0]["text"]
+
+
+def rows(db, sql):
+    return [tuple(row) for row in fetch_all(sql, db_path=db)]
+
+
+def test_only_task_tools_can_write(db):
+    tools = {tool["name"]: tool for tool in rpc(db, "tools/list")["result"]["tools"]}
+    assert {name for name, tool in tools.items() if tool["annotations"]["readOnlyHint"]} == {
         "list_open_tasks", "list_active_alerts", "list_pending_approvals", "get_machine_status",
     }
-    assert all(tool["annotations"]["readOnlyHint"] for tool in tools)
+    assert {name for name, tool in tools.items() if not tool["annotations"]["readOnlyHint"]} == {
+        "add_task", "complete_task",
+    }
+    assert all(tool["inputSchema"]["additionalProperties"] is False for tool in tools.values())
+
+
+def test_added_task_is_saved_logged_and_not_duplicated(db):
+    task = {"description": "ส่งการบ้าน\nบท 4", "due_local_time": "2099-01-02 20:00"}
+    first, second = call(db, "add_task", **task), call(db, "add_task", **task)
+    assert (first["added"], second["added"]) == (True, False)
+    assert first["id"] == second["id"]
+    assert rows(db, "SELECT description, due_at, status FROM tasks") == [
+        ("ส่งการบ้าน บท 4", "2099-01-02T20:00:00", "pending")
+    ]
+    assert rows(db, "SELECT action, details, risk_level, status, actor FROM action_log") == [
+        ("add_task", f"#{first['id']} ส่งการบ้าน บท 4", "LOW", "completed", "openclaw")
+    ]
+
+
+def test_task_without_deadline_is_not_duplicated(db):
+    assert call(db, "add_task", description="ซื้อสมุด")["due_local_time"] is None
+    assert call(db, "add_task", description="ซื้อสมุด")["already_open"] is True
+
+
+@pytest.mark.parametrize(
+    "arguments",
+    [
+        {},
+        {"description": "  "},
+        {"description": "x" * 301},
+        {"description": "x", "due_local_time": "พรุ่งนี้"},
+        {"description": "x", "due_local_time": "2001-01-01 09:00"},
+        {"description": "x", "due_local_time": "2569-12-27 20:00"},
+        {"description": "x", "risk": "SAFE"},
+        {"description": 5},
+    ],
+)
+def test_bad_task_is_refused_without_a_change(db, arguments):
+    refused(db, "add_task", **arguments)
+    assert rows(db, "SELECT id FROM tasks") == rows(db, "SELECT id FROM action_log") == []
+
+
+def test_past_deadline_error_tells_the_model_the_current_time(db):
+    error = refused(db, "add_task", description="x", due_local_time="2001-01-01T09:00")
+    assert "local time now: 20" in error
+    assert "local_time_now" in call(db, "list_open_tasks")
+
+
+def test_finishing_needs_the_matching_open_task(db):
+    first = call(db, "add_task", description="เลข")["id"]
+    second = call(db, "add_task", description="ไทย")["id"]
+    refused(db, "complete_task", id=first, description="ไทย")
+    refused(db, "complete_task", id=99, description="เลข")
+    refused(db, "complete_task", id=str(first), description="เลข")
+    assert rows(db, "SELECT COUNT(*) FROM tasks WHERE status = 'done'") == [(0,)]
+
+    assert call(db, "complete_task", id=first, description="เลข")["completed"] is True
+    assert [task["id"] for task in call(db, "list_open_tasks")["tasks"]] == [second]
+    refused(db, "complete_task", id=first, description="เลข")
+    assert rows(db, "SELECT details, actor FROM action_log WHERE action = 'done_task'") == [
+        (f"#{first} เลข", "openclaw")
+    ]
+
+
+def test_long_task_can_be_finished_with_the_text_that_was_listed(db):
+    execute("INSERT INTO tasks (description) VALUES (?)", ("ก" * 400,), db)
+    listed = call(db, "list_open_tasks")["tasks"][0]
+    assert call(db, "complete_task", id=listed["id"], description=listed["description"])["completed"]
+
+
+def test_task_change_stops_if_it_ever_needs_approval(db, monkeypatch):
+    monkeypatch.setitem(ACTION_RISK, "add_task", RiskLevel.MEDIUM)
+    assert "approval" in refused(db, "add_task", description="x")
+    assert rows(db, "SELECT id FROM tasks") == []
 
 
 def test_connection_cannot_write(db):
@@ -44,8 +128,8 @@ def test_connection_cannot_write(db):
 
 def test_missing_database_is_reported_and_not_created(tmp_path):
     missing = tmp_path / "none.db"
-    result = rpc(missing, "tools/call", name="list_open_tasks")["result"]
-    assert result["isError"] is True
+    refused(missing, "list_open_tasks")
+    refused(missing, "add_task", description="x")
     assert not missing.exists()
 
 
@@ -93,6 +177,8 @@ def test_machine_status_leaves_out_program_names(db, monkeypatch):
         ({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "approve"}}, -32602),
         ({"jsonrpc": "2.0", "id": 1, "method": "tools/call",
           "params": {"name": "list_open_tasks", "arguments": {"sql": "x"}}}, -32602),
+        ({"jsonrpc": "2.0", "id": 1, "method": "tools/call",
+          "params": {"name": "add_task", "arguments": ["x"]}}, -32602),
     ],
 )
 def test_bad_requests_are_rejected(db, message, code):
@@ -116,6 +202,6 @@ def test_example_openclaw_config_allows_exactly_our_tools():
     path = Path(__file__).resolve().parents[1] / "config" / "openclaw.example.json"
     config = json.loads(path.read_text(encoding="utf-8"))
     allowed = config["tools"]["gatewayPolicy"]["allow"]
-    assert set(allowed) == {f"mastercontrol__{name}" for name in mcp_server.TOOLS}
+    assert set(allowed) == {f"mastercontrol__{name}" for name in mcp_server.TOOLS | mcp_server.WRITE_TOOLS}
     assert {"group:runtime", "group:fs"} <= set(config["tools"]["deny"])
     assert config["tools"]["exec"]["security"] == "deny"

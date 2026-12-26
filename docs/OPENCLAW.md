@@ -1,11 +1,11 @@
-<!-- วิธีต่อ OpenClaw กับ MasterControl แบบอ่านอย่างเดียว -->
-# OpenClaw integration (read-only trial)
+<!-- วิธีต่อ OpenClaw กับ MasterControl ให้อ่านข้อมูล เพิ่มงาน และปิดงาน -->
+# OpenClaw integration (trial)
 
 OpenClaw is the chat window. MasterControl keeps permissions, approvals, and the audit log. The owner approves requests only in the MasterControl dashboard.
 
-## What OpenClaw can read
+## What OpenClaw can do
 
-`python -m core.mcp_server` is a local MCP server over stdio. It opens no network port, and SQLite opens its database read-only.
+`python -m core.mcp_server` is a local MCP server over stdio. It opens no network port. The read tools open the database read-only.
 
 | Tool | Returns |
 |---|---|
@@ -14,13 +14,24 @@ OpenClaw is the chat window. MasterControl keeps permissions, approvals, and the
 | `list_pending_approvals` | Action name, risk, and time. Request contents are not included |
 | `get_machine_status` | CPU, RAM, and GPU values. Program names are not included |
 
-No tool can change, request, or approve anything. Results go to the model that OpenClaw uses, so **a cloud model receives the task descriptions**. Reads are not written to the audit log.
+Two more tools change tasks. Both are LOW risk, so they run without an approval card:
+
+| Tool | Does |
+|---|---|
+| `add_task` | Adds one task with an optional local deadline. A past or unclear deadline is refused. The same open task is not added twice |
+| `complete_task` | Marks one task as done. The id and the text must both match an open task |
+
+Every change is read back and written to the audit log with the actor `openclaw`. If either action is ever raised to MEDIUM, its tool refuses to run. The model decides when to call these tools, so a wrong request can still add or finish a task by mistake. Check with `/todo`.
+
+A deadline is when the work is due, not the time of a single reminder. By default the first reminder comes up to 24 hours before, then every 15 minutes in the last two hours.
+
+No tool can delete a task, or request or approve an action. Results go to the model that OpenClaw uses, so **a cloud model receives the task descriptions**. Reads are not written to the audit log.
 
 ## Lock OpenClaw first
 
 By default, OpenClaw can run commands on its host without asking, which bypasses MasterControl. `config/openclaw.example.json` stops this:
 
-- `gatewayPolicy.allow` is a hard limit that lists only the four tools above.
+- `gatewayPolicy.allow` is a hard limit that lists only the six tools above.
 - `deny`, `exec`, and `elevated` turn off shell, file, browser, and automation tools.
 - `bind: loopback` keeps the Gateway on this PC.
 
@@ -51,12 +62,14 @@ A small local plugin in `~/.openclaw/extensions/mastercontrol-todo` adds `/todo`
 
 The Gateway needs one to three minutes after a restart before it answers normally. Do not interrupt `openclaw gateway restart`; doing so left the Gateway stopped.
 
+The approval plugin loaded its risk classifier from a folder next to its own. OpenClaw 2026.11.34 runs plugins from a temporary copy, so the file was missing and every command was rated HIGH. The classifier is now also copied into the plugin folder as `classifier.js`. If `risk-classifier/index.js` changes, copy it again.
+
 ### Use FreeLLMAPI instead of a local model
 
 A local model holds RAM and GPU memory while the PC is in use. [FreeLLMAPI](https://freellmapi.co) runs on the PC and forwards requests to free cloud services. **Chat text, task lists, and tool results then leave the PC.** Enable only providers whose data terms are acceptable. Google's free Gemini tier, for example, uses content to improve its products.
 
 1. Open FreeLLMAPI and copy the Unified API key from its Keys page.
-2. Run `python scripts/connect_freellmapi.py`. Add `--port` if the app does not use 3001. The key is typed into a hidden prompt.
+2. Run `python scripts/connect_freellmapi.py`. Add `--port` if the app does not use 3001. The Windows app on the owner's PC uses `--port 31415`. The key is typed into a hidden prompt.
 
 The script checks the key, backs up `openclaw.json`, saves the key in OpenClaw's own key store, changes the model, restarts the Gateway, and asks one test question. It keeps the local model selectable. It turns off tool search, which costs extra requests, and removes the `gateway` administration tool from the bot. To undo it, copy the `openclaw.json.pre-freellmapi-*` backup over `openclaw.json` and restart the Gateway.
 
@@ -88,7 +101,7 @@ Tested on 2026-12-25 with OpenClaw 2026.12.20 on Linux, sample data, and a scrip
 | Model calls `exec` | **Command ran without a prompt** | Blocked |
 | Model calls `exec` through `dispatch_action` | Not tested | Blocked |
 
-Not tested: Windows, a real model, the Control UI, plugins, CPU/RAM use while idle or gaming, updates, and rollback. Do not add action tools until these pass.
+Not tested in that run: Windows, a real model, the Control UI, plugins, CPU/RAM use while idle or gaming, updates, and rollback. Do not add MEDIUM or higher action tools until these pass. On 2026-12-26 the owner approved the two LOW task tools as an exception.
 
 ## Target: one window on PC, phone, and tablet
 

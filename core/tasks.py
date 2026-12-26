@@ -17,7 +17,12 @@ def parse_task(text: str, now: datetime) -> tuple[str, str | None]:
     match = _DUE.match(text.strip())
     if match is None:
         return text.strip(), None
-    date_text, _, time_text = " ".join(match["due"].split()).partition(" ")
+    return match["description"].strip(), parse_due(match["due"], now)
+
+
+def parse_due(text: str, now: datetime) -> str:
+    """Read a future local "YYYY-MM-DD [HH:MM]"; a date without a time means 23:59."""
+    date_text, _, time_text = " ".join(text.split()).partition(" ")
     try:
         due = datetime.strptime(f"{date_text} {time_text or '23:59'}", "%Y-%m-%d %H:%M")
     except ValueError as error:
@@ -26,7 +31,7 @@ def parse_task(text: str, now: datetime) -> tuple[str, str | None]:
         raise ValueError("กรุณาใช้ปี ค.ศ. เช่น 2026")
     if due <= now:
         raise ValueError("กำหนดส่งนี้ผ่านไปแล้ว")
-    return match["description"].strip(), due.isoformat()
+    return due.isoformat()
 
 
 def add_task(description: str, due_at: str | None, db_path: str | Path = DEFAULT_DB_PATH) -> int:

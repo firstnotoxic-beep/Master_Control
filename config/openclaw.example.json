@@ -20,7 +20,9 @@
         "mastercontrol__list_open_tasks",
         "mastercontrol__list_active_alerts",
         "mastercontrol__list_pending_approvals",
-        "mastercontrol__get_machine_status"
+        "mastercontrol__get_machine_status",
+        "mastercontrol__add_task",
+        "mastercontrol__complete_task"
       ]
     }
   },

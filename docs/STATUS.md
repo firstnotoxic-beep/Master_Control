@@ -54,7 +54,7 @@ Confirmed:
 
 Known behavior: a Skill that rejects its input, such as a wrong file name, is disabled until it is enabled again.
 
-Still open: Discord delivery (no webhook is set), a real Classroom account, LINE and Instagram, approval through Telegram, and a real Windows sign-in.
+Still open: Discord delivery (no webhook is set), a real Classroom account, LINE and Instagram, and a real Windows sign-in. Approval through Telegram passed later that day.
 
 ## Security and reliability fixes, round 1 (UNVERIFIED on Windows)
 
@@ -122,9 +122,14 @@ The single long page is now four Thai pages: today, machine, approvals, and syst
 - [x] Open all four pages on the owner's PC; confirm Thai text is readable and no page shows an error. Verified 2026-12-26.
 - [x] Confirm the telemetry button shows CPU, RAM, VRAM, and GPU temperature close to Task Manager and `nvidia-smi`. Compared with `nvidia-smi` and Windows counters on 2026-12-26.
 
-## OpenClaw read-only connector (UNVERIFIED on Windows)
+## OpenClaw connector (UNVERIFIED on Windows)
 
-`core/mcp_server.py` gives OpenClaw four read-only tools. The locked example config and the test evidence are in [OPENCLAW.md](OPENCLAW.md). The §6.3 gate is PARTIAL: read-only use is proven only on Linux with a fake model. No action tools exist.
+`core/mcp_server.py` gives OpenClaw four read-only tools. The locked example config and the test evidence are in [OPENCLAW.md](OPENCLAW.md). The §6.3 gate is PARTIAL: read-only use is proven only on Linux with a fake model.
+
+Two LOW task tools, `add_task` and `complete_task`, were added on 2026-12-26 after the owner approved them. They are **UNVERIFIED on Windows and with a real model**. On Linux, OpenClaw 2026.11.34 with a scripted model added and finished one task, and both changes reached the audit log.
+
+- [ ] After merging, update the PC, change the bot's own `AGENTS.md`, which still says it cannot add or finish tasks, and restart the Gateway.
+- [ ] In Telegram, add a task due tomorrow evening and compare its date and time with `/todo`. Finish it and confirm it leaves the list.
 
 Owner-PC check, 2026-12-25, OpenClaw 2026.9.8 (installed earlier through npm, with the owner's own approval plugin and Telegram):
 
@@ -141,7 +146,7 @@ Owner-PC check, 2026-12-25, OpenClaw 2026.9.8 (installed earlier through npm, wi
 
 - [ ] Ask for open tasks in Telegram and compare the answer with the dashboard. Partial, 2026-12-26: answers through the local Gateway were correct, but the model does not check again every time. `/todo` does not use a model and was correct 3 of 3 times. Telegram itself was not tested.
 - [x] Find why the Gateway stopped answering for minutes. A CPU profile showed 98% of the time in OpenClaw's folder watcher. With `skills.load.watch` set to `false`, 88 of 88 health checks in five minutes answered within 0.07 seconds. See [OPENCLAW.md](OPENCLAW.md).
-- [ ] In Telegram, approve one harmless command and deny another; confirm that only the approved one ran.
+- [x] In Telegram, approve one harmless command and deny another; confirm that only the approved one ran. Verified 2026-12-26 on OpenClaw 2026.11.34: the approved file was created, and the log recorded that the denied command did not run.
 - [ ] Confirm a request to use the built-in command tool is refused.
 - [ ] Measure OpenClaw CPU and RAM use on Windows. On Linux it used about 1.1 GB of RAM while idle, so it must not stay on during games.
 
@@ -157,7 +162,7 @@ Owner-PC check, 2026-12-25, OpenClaw 2026.9.8 (installed earlier through npm, wi
 - All actions must follow: validate -> permission -> approval (when required) -> execute -> verify -> log. LLMs and Agents do not grant permissions or approve actions.
 - **Skills (current implementation):** Skills are local Python extensions running in the same process as MasterControl. They are not an OS sandbox; capability declarations are permission metadata, not isolation. Skills remain opt-in. The Hybrid model (Markdown-only Instruction Skills and Markdown + TOML + Python Action Skills) is planned for Phase 4.6; it is not implemented yet. SKILL.md must never grant permissions or bypass the existing Security Core.
 - **Phase 5 AI groundwork (PR #33 merged; CI verified):** the repository now has an AI Provider protocol, deterministic MockProvider, configuration-only stubs for Groq/Gemini/GitHub Models, ProviderRouter, strict Pydantic ActionProposal validation, Core-owned Skill proposal submission, and default private-field redaction. The provider stubs do not make API/network requests. Live provider clients, Budget Manager, completed L0–L3 routing, and AI Debate remain unimplemented. Provider terms, support, and quotas must be checked when implementation begins. Local LLM is not the default; any local option remains optional and off during gaming.
-- **OpenClaw** is the first candidate for the daily interface and task routing, subject to the Phase 6 decision gate in the master plan (§6.3). The owner approved a read-only connector trial on 2026-12-25; no action tools are approved. MasterControl retains permission and execution authority.
+- **OpenClaw** is the first candidate for the daily interface and task routing, subject to the Phase 6 decision gate in the master plan (§6.3). The owner approved a read-only connector trial on 2026-12-25 and two LOW task tools on 2026-12-26; no other action tools are approved. MasterControl retains permission and execution authority.
 - **Discord** is a communication and approval channel planned separately in Phase 7; it is not the Agent Runtime. Existing notification checks in Phase 1 do not mean the planned command/approval bot is complete.
 - BIOS-based Auto-Boot was dropped. Morning SITREP belongs to the planned Proactive Intelligence work in Phase 8; it is not recorded here as a completed feature.
 - Gaming Lock, Gaming Mode 2.0, and Auto-Wingman were consolidated into the existing Mode Engine. Do not add any control of fans/MSI Center or interaction with game/anti-cheat processes.
