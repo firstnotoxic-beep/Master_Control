@@ -1,4 +1,4 @@
-# เพิ่มงานพร้อมกำหนดส่ง ทำเครื่องหมายว่าเสร็จ และหางานใกล้กำหนด
+# เพิ่มงานพร้อมกำหนดส่ง ทำเครื่องหมายว่าเสร็จ เอางานออก และหางานใกล้กำหนด
 """Core tasks. Deadlines are stored as local time without a time zone."""
 from __future__ import annotations
 
@@ -42,10 +42,19 @@ def add_task(description: str, due_at: str | None, db_path: str | Path = DEFAULT
 
 def complete_task(task_id: int, db_path: str | Path = DEFAULT_DB_PATH) -> str | None:
     """Mark a task done and close its reminders; return its text, or None if not found."""
+    return _close_task(task_id, "done", db_path)
+
+
+def remove_task(task_id: int, db_path: str | Path = DEFAULT_DB_PATH) -> str | None:
+    """Take a task off the list like complete_task. The row stays in the database."""
+    return _close_task(task_id, "cancelled", db_path)
+
+
+def _close_task(task_id: int, status: str, db_path: str | Path) -> str | None:
     task = fetch_one("SELECT description FROM tasks WHERE id = ?", (task_id,), db_path)
     if task is None:
         return None
-    execute("UPDATE tasks SET status = 'done' WHERE id = ?", (task_id,), db_path)
+    execute("UPDATE tasks SET status = ? WHERE id = ?", (status, task_id), db_path)
     execute(
         "UPDATE alert_events SET status = 'acknowledged' WHERE dedupe_key = ? AND status = 'active'",
         (f"deadline:{task_id}",),
@@ -58,7 +67,7 @@ def open_tasks(db_path: str | Path = DEFAULT_DB_PATH) -> list[Any]:
     return fetch_all(
         """
         SELECT id, description, due_at, link FROM tasks
-        WHERE status NOT IN ('completed', 'done')
+        WHERE status NOT IN ('completed', 'done', 'cancelled')
         ORDER BY due_at IS NULL, due_at, id DESC
         """,
         db_path=db_path,

@@ -11,7 +11,8 @@ class RiskLevel(StrEnum):
 
 ACTION_RISK: dict[str, RiskLevel] = {
     "status": RiskLevel.SAFE, "help": RiskLevel.SAFE,
-    "add_task": RiskLevel.LOW, "done_task": RiskLevel.LOW, "list_tasks": RiskLevel.SAFE, "brief": RiskLevel.SAFE,
+    "add_task": RiskLevel.LOW, "done_task": RiskLevel.LOW, "remove_task": RiskLevel.LOW,
+    "list_tasks": RiskLevel.SAFE, "brief": RiskLevel.SAFE,
     "test_medium": RiskLevel.MEDIUM, "gaming_mode": RiskLevel.MEDIUM,
     "focus_mode": RiskLevel.MEDIUM, "restore_mode": RiskLevel.MEDIUM,
     "mode_status": RiskLevel.SAFE, "top_processes": RiskLevel.SAFE,

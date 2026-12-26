@@ -22,7 +22,8 @@
         "mastercontrol__list_pending_approvals",
         "mastercontrol__get_machine_status",
         "mastercontrol__add_task",
-        "mastercontrol__complete_task"
+        "mastercontrol__complete_task",
+        "mastercontrol__remove_task"
       ]
     }
   },

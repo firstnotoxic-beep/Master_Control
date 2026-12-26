@@ -1,4 +1,4 @@
-<!-- วิธีต่อ OpenClaw กับ MasterControl ให้อ่านข้อมูล เพิ่มงาน และปิดงาน -->
+<!-- วิธีต่อ OpenClaw กับ MasterControl ให้อ่านข้อมูล เพิ่มงาน ปิดงาน และเอางานออก -->
 # OpenClaw integration (trial)
 
 OpenClaw is the chat window. MasterControl keeps permissions, approvals, and the audit log. The owner approves requests only in the MasterControl dashboard.
@@ -14,24 +14,25 @@ OpenClaw is the chat window. MasterControl keeps permissions, approvals, and the
 | `list_pending_approvals` | Action name, risk, and time. Request contents are not included |
 | `get_machine_status` | CPU, RAM, and GPU values. Program names are not included |
 
-Two more tools change tasks. Both are LOW risk, so they run without an approval card:
+Three more tools change tasks. All are LOW risk, so they run without an approval card:
 
 | Tool | Does |
 |---|---|
 | `add_task` | Adds one task with an optional local deadline. A past or unclear deadline is refused. The same open task is not added twice |
 | `complete_task` | Marks one task as done. The id and the text must both match an open task |
+| `remove_task` | Takes one task off the list, with the same check. The row stays in the database as `cancelled` |
 
-Every change is read back and written to the audit log with the actor `openclaw`. If either action is ever raised to MEDIUM, its tool refuses to run. The model decides when to call these tools, so a wrong request can still add or finish a task by mistake. Check with `/todo`.
+Every change is read back and written to the audit log with the actor `openclaw`. If one of these actions is ever raised to MEDIUM, its tool refuses to run. The model decides when to call these tools, so a wrong request can still add, finish, or remove a task by mistake. Check with `/todo`.
 
 A deadline is when the work is due, not the time of a single reminder. By default the first reminder comes up to 24 hours before, then every 15 minutes in the last two hours.
 
-No tool can delete a task, or request or approve an action. Results go to the model that OpenClaw uses, so **a cloud model receives the task descriptions**. Reads are not written to the audit log.
+No tool can erase a task from the database, or request or approve an action. Results go to the model that OpenClaw uses, so **a cloud model receives the task descriptions**. Reads are not written to the audit log.
 
 ## Lock OpenClaw first
 
 By default, OpenClaw can run commands on its host without asking, which bypasses MasterControl. `config/openclaw.example.json` stops this:
 
-- `gatewayPolicy.allow` is a hard limit that lists only the six tools above.
+- `gatewayPolicy.allow` is a hard limit that lists only the seven tools above.
 - `deny`, `exec`, and `elevated` turn off shell, file, browser, and automation tools.
 - `bind: loopback` keeps the Gateway on this PC.
 
@@ -47,7 +48,7 @@ On OpenClaw 2026.12.20 (Linux), `mcp probe` worked only while the Gateway was st
 
 ### The owner's existing setup
 
-The owner's PC has OpenClaw 2026.9.8 with Telegram and an approval plugin that adds its own `run_command` tool. Do not apply the whole example there: its `gatewayPolicy.allow` list leaves out `run_command`, and the 2026.9.8 docs do not mention `gatewayPolicy`. Only the `mcp.servers.mastercontrol` entry was added, with `mastercontrol__*` next to `run_command` in `tools.alsoAllow`. The built-in shell and file tools were already denied.
+The owner's PC has OpenClaw 2026.9.8 with Telegram and an approval plugin that adds its own `run_command` tool. Do not apply the whole example there: its `gatewayPolicy.allow` list leaves out `run_command`. Only the `mcp.servers.mastercontrol` entry was added, with `mastercontrol__*` next to `run_command` in `tools.alsoAllow`. The built-in shell and file tools were already denied.
 
 Known limits of that setup:
 
@@ -63,6 +64,8 @@ A small local plugin in `~/.openclaw/extensions/mastercontrol-todo` adds `/todo`
 The Gateway needs one to three minutes after a restart before it answers normally. Do not interrupt `openclaw gateway restart`; doing so left the Gateway stopped.
 
 The approval plugin loaded its risk classifier from a folder next to its own. OpenClaw 2026.11.34 runs plugins from a temporary copy, so the file was missing and every command was rated HIGH. The classifier is now also copied into the plugin folder as `classifier.js`. If `risk-classifier/index.js` changes, copy it again.
+
+The owner's `openclaw.json` now has a `gatewayPolicy.allow` list. It was added some time after the update; what added it is not known. A new MasterControl tool stays hidden from the bot until its name is added there and the Gateway restarts.
 
 ### Use FreeLLMAPI instead of a local model
 
@@ -101,7 +104,7 @@ Tested on 2026-12-25 with OpenClaw 2026.12.20 on Linux, sample data, and a scrip
 | Model calls `exec` | **Command ran without a prompt** | Blocked |
 | Model calls `exec` through `dispatch_action` | Not tested | Blocked |
 
-Not tested in that run: Windows, a real model, the Control UI, plugins, CPU/RAM use while idle or gaming, updates, and rollback. Do not add MEDIUM or higher action tools until these pass. On 2026-12-26 the owner approved the two LOW task tools as an exception.
+Not tested in that run: Windows, a real model, the Control UI, plugins, CPU/RAM use while idle or gaming, updates, and rollback. Do not add MEDIUM or higher action tools until these pass. On 2026-12-26 the owner approved the LOW task tools as an exception.
 
 ## Target: one window on PC, phone, and tablet
 
