@@ -124,13 +124,14 @@ The single long page is now four Thai pages: today, machine, approvals, and syst
 
 ## OpenClaw connector (UNVERIFIED on Windows)
 
-`core/mcp_server.py` gives OpenClaw four read-only tools. The locked example config and the test evidence are in [OPENCLAW.md](OPENCLAW.md). The §6.3 gate is PARTIAL: read-only use is proven only on Linux with a fake model.
+`core/mcp_server.py` gives OpenClaw four read-only tools and three LOW task tools. The locked example config and the test evidence are in [OPENCLAW.md](OPENCLAW.md). The §6.3 gate is PARTIAL: read-only use is proven only on Linux with a fake model.
 
 Three LOW task tools change tasks. The owner approved `add_task` and `complete_task` on 2026-12-26, then asked the bot to delete a task, which nothing in MasterControl could do. `remove_task` and the dashboard command `remove task ID` were added for that. A removed task stays in the database as `cancelled`.
 
 - [x] Add and finish a task with the real model. Verified 2026-12-26 on the owner's PC through the local Gateway, once each: "พรุ่งนี้ 2 ทุ่ม" was saved as the correct date and time, the right task was finished, and the audit log recorded both.
 - [ ] Do the same from Telegram and compare with `/todo`.
-- [ ] `remove_task` is **UNVERIFIED on Windows and with a real model**. After merging, add its name to `gatewayPolicy.allow`, update the bot's `AGENTS.md`, and restart the Gateway. Remove a task in Telegram and confirm it leaves `/todo`.
+- [x] Remove a task with the real model. Verified 2026-12-26 on the owner's PC through the local Gateway, once: a misspelled request removed the right task, and the audit log recorded it.
+- [ ] Remove a task from Telegram and confirm it leaves `/todo`.
 - [x] Open Chrome from Telegram. Verified 2026-12-26: the command ran only after Allow once, exited with 0, and a new Chrome process started.
 
 Owner-PC check, 2026-12-25, OpenClaw 2026.9.8 (installed earlier through npm, with the owner's own approval plugin and Telegram):
@@ -164,8 +165,8 @@ Owner-PC check, 2026-12-25, OpenClaw 2026.9.8 (installed earlier through npm, wi
 - All actions must follow: validate -> permission -> approval (when required) -> execute -> verify -> log. LLMs and Agents do not grant permissions or approve actions.
 - **Skills (current implementation):** Skills are local Python extensions running in the same process as MasterControl. They are not an OS sandbox; capability declarations are permission metadata, not isolation. Skills remain opt-in. The Hybrid model (Markdown-only Instruction Skills and Markdown + TOML + Python Action Skills) is planned for Phase 4.6; it is not implemented yet. SKILL.md must never grant permissions or bypass the existing Security Core.
 - **Phase 5 AI groundwork (PR #33 merged; CI verified):** the repository now has an AI Provider protocol, deterministic MockProvider, configuration-only stubs for Groq/Gemini/GitHub Models, ProviderRouter, strict Pydantic ActionProposal validation, Core-owned Skill proposal submission, and default private-field redaction. The provider stubs do not make API/network requests. Live provider clients, Budget Manager, completed L0–L3 routing, and AI Debate remain unimplemented. Provider terms, support, and quotas must be checked when implementation begins. Local LLM is not the default; any local option remains optional and off during gaming.
-- **OpenClaw** is the first candidate for the daily interface and task routing, subject to the Phase 6 decision gate in the master plan (§6.3). The owner approved a read-only connector trial on 2026-12-25 and LOW task tools on 2026-12-26; no other action tools are approved. MasterControl retains permission and execution authority.
-- **Discord** is a communication and approval channel planned separately in Phase 7; it is not the Agent Runtime. Existing notification checks in Phase 1 do not mean the planned command/approval bot is complete.
+- **OpenClaw** is the first candidate for the daily interface and task routing, subject to the Phase 6 decision gate in the master plan (§6.3). The owner approved a read-only connector trial on 2026-12-25 and LOW task tools on 2026-12-26. Gaming Mode from chat, with an approval card every time, is agreed but not built. No other action tools are approved. MasterControl retains permission and execution authority.
+- **Discord** is the owner's preferred channel for reminders, and later for chat and approvals through OpenClaw. Telegram is the backup. This replaces the separate Phase 7 bot. It is not the Agent Runtime. Existing notification checks in Phase 1 do not mean the planned command/approval bot is complete.
 - BIOS-based Auto-Boot was dropped. Morning SITREP belongs to the planned Proactive Intelligence work in Phase 8; it is not recorded here as a completed feature.
 - Gaming Lock, Gaming Mode 2.0, and Auto-Wingman were consolidated into the existing Mode Engine. Do not add any control of fans/MSI Center or interaction with game/anti-cheat processes.
 - The Skill Framework (Phase 4) allows reviewed, explicitly enabled extensions without rewriting the core.
@@ -181,16 +182,21 @@ Owner-PC check, 2026-12-25, OpenClaw 2026.9.8 (installed earlier through npm, wi
 | 4.5 | Reliability & Security | Implementation from PR #31/#32 is merged to main and CI verified; partially verified on owner Windows PC (2026-11-07): diagnostics only; action preview, audit, config recovery, and failure paths verified 2026-12-26 in throwaway copies |
 | 5 | AI Provider & Intelligence: Provider Layer, Budget Manager, L0-L3 routing, AI Debate | Foundation merged in PR #33 and CI verified; live Provider clients, Budget Manager, full routing and AI Debate remain planned |
 | 6 | Agent Manager & Runtime Gate: Agent/Sub-Agent lifecycle and conditional OpenClaw Decision Gate | Planned |
-| 7 | Discord Integration: owner-verified commands, reports, and approval channel | Planned |
+| 7 | Discord: reminders from MasterControl, then chat and approvals through OpenClaw | Webhook reminders exist but are not set up on the owner's PC; Telegram backup, chat, and approvals are planned |
 | 8 | Proactive Intelligence: Task Engine, Morning SITREP, event/rule-based monitoring | Planned |
 | 9 | The Grid Desktop Experience: tray, hotkey/overlay, Notification Center, privacy/provider/budget/agent controls, file intelligence | Planned |
 | 10 | Ecosystem & Maintenance: versioning, compatibility, extension review, backup, recovery, and maintenance | Planned |
 
-### Revised delivery order (2026-12-25, planning only)
+### Delivery order (owner decisions, 2026-12-26)
 
-Phase numbers track historical scope. Follow [the daily assistant roadmap](THE_GRID_MASTER_PLAN.md) §7 for delivery. Finish the Phase 4.5 owner-PC gate and relevant Phase 1–4 checks first. Preserve and review any unpublished patches separately. Defer general-purpose Phase 4.6–4.7 expansion and custom orchestration pending a reuse assessment.
+Phase numbers track historical scope only. The owner develops this project continuously, one real problem at a time, so the phases do not all have to be built. [Master plan §1.1](THE_GRID_MASTER_PLAN.md) holds the details. None of these is finished:
 
-Evaluate OpenClaw and FreeLLMAPI in isolation, then target a read-only Classroom daily briefing without a paid subscription. The proposed MEDIUM/HIGH two-model review plus explicit owner approval is **not implemented**. Keep such actions disabled on new channels until verified. CRITICAL remains denied. No change to implementation or verification status.
+1. Reminders: separate deadlines from one-time reminders. Send to Discord, and to Telegram only when Discord fails. Send late reminders when the PC starts.
+2. Gaming Mode from chat, with an approval card every time.
+3. OpenClaw chat and approvals in Discord, with Telegram as the backup.
+4. Let the bot ask Claude, GPT, or Gemini through a supported CLI or API. One approval covers one session with one AI. The bot never opens the owner's other chats.
+
+MEDIUM actions need the owner's approval every time. HIGH actions also need the two-model review, which is **not implemented**, so keep HIGH actions off on new channels. CRITICAL remains denied. Phase 4.6–4.7, the Agent Manager, Budget Manager, and AI Debate are parked until the owner asks for them.
 
 ## Remaining real-machine checks
 
@@ -250,5 +256,5 @@ Implementation landed in [PR #31 — diagnostics and action preview](https://git
 - [ ] Verify live API behavior separately from mock/CI tests. Do not put real API keys in repository files or test fixtures.
 
 ## Open questions / prerequisites
-- Before any OpenClaw integration decision: inspect the actual installed version, configuration, enabled tools/plugins/hooks, and all routes that could bypass MasterControl. No integration is authorized by this status document.
+- Before giving OpenClaw any MEDIUM or higher tool: inspect its installed version, configuration, enabled tools/plugins/hooks, and all routes that could bypass MasterControl. This status document authorizes no new tool.
 - Confirm the Python version on the target machine (the project baseline is Python 3.11+).

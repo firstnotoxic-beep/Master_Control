@@ -7,7 +7,7 @@
 - **AI proposes:** เมื่อ live AI Provider พร้อมใช้งาน AI จะส่ง structured proposal ไม่ใช่คำสั่งระบบอิสระ
 - **Core governs:** Core ตรวจ schema และ permission, ขอ approval เมื่อจำเป็น, ส่งให้ executor ทำงาน, ตรวจผลจริง และบันทึก action log
 - **Skills extend locally:** Skills เป็น Python code ใน process เดียวกับ MasterControl ไม่ใช่ OS sandbox; capability tags เป็น metadata ไม่ใช่การแยกสิทธิ์ของระบบปฏิบัติการ
-- **แผนสำหรับใช้งานประจำวัน** ทดลอง OpenClaw เป็นหน้าหลักหลังผ่านการตรวจสิทธิ์ โดย MasterControl ยังคุมการรันงาน
+- **ใช้งานประจำวันผ่านแชต** OpenClaw เป็นหน้าหลัก ตอนนี้อยู่ใน Telegram และมีแผนย้ายไป Discord ส่วน MasterControl ทำงานเบื้องหลัง
 
 ลำดับบังคับคือ **validate → permission → approval (when required) → execute → verify → log** โดย MEDIUM และ HIGH ต้องมี approval; CRITICAL ถูกปฏิเสธ
 
@@ -25,9 +25,9 @@
 
 ## Roadmap
 
-[แผนพัฒนา The Grid](docs/THE_GRID_MASTER_PLAN.md) เน้นผู้ช่วยประจำวันจากหน้าต่างเดียว โดยไม่ต้องสมัคร Claude หรือ Codex หลังตรวจ Phase 4.5 บนเครื่องจริง ให้ประเมิน OpenClaw และ FreeLLMAPI แล้วเริ่มจากสรุปงาน Google Classroom แบบอ่านอย่างเดียว
+[แผนพัฒนา The Grid](docs/THE_GRID_MASTER_PLAN.md) §1.1 เก็บทิศทางล่าสุดของเจ้าของ งานถัดไปเรียงตามนี้: การเตือนผ่าน Discord โดยมี Telegram สำรอง, Gaming Mode จากแชต, แชตใน Discord และให้บอตไปถาม AI ตัวอื่น ทั้งสี่งานยังไม่เสร็จ
 
-แผนใหม่กำหนดให้ AI สองตัวตรวจงาน MEDIUM/HIGH ก่อนขออนุมัติจากเจ้าของทุกครั้ง หากตรวจไม่ครบให้พักงาน ส่วน CRITICAL ปฏิเสธเสมอ ระบบตรวจสองตัวยังไม่ได้เปิดใช้งาน
+โปรเจกต์นี้พัฒนาไปเรื่อยๆ ตามปัญหาที่เจ้าของเจอ ไม่ต้องสร้างทุก Phase ให้ครบ งาน MEDIUM ให้เจ้าของอนุมัติเป็นรายครั้ง งาน HIGH ต้องให้ AI สองตัวตรวจก่อนด้วย ระบบตรวจนี้ยังไม่ได้สร้าง ส่วน CRITICAL ปฏิเสธเสมอ
 
 สถานะ implementation และผลการ verify ให้ยึด [docs/STATUS.md](docs/STATUS.md) เสมอ README และ Roadmap นี้ไม่ใช้แทนหลักฐานจาก code, CI หรือการทดสอบบนเครื่องเจ้าของ
 
