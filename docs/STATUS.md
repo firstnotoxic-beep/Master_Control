@@ -76,7 +76,7 @@ Round 2 below closes the gaps that this round left open.
 
 Tested with mocks. The today page and a second scheduler process were also tried for real on Linux.
 
-- Tasks accept a deadline: `add task TEXT due YYYY-MM-DD HH:MM`, or the form on the today page. `done task ID` finishes a task and closes its reminder.
+- Tasks accept a deadline: `add task TEXT due YYYY-MM-DD HH:MM`, or the form on the today page. `done task ID` finishes a task and closes its reminder. `remove task ID` takes it off the list instead.
 - Only one scheduler runs per database. A failed check is logged and tried again the next minute. The today page warns when no scheduler is running.
 - A Gaming Mode request lists tasks that are overdue or due within 24 hours.
 - Gaming Mode can stop OpenClaw with `openclaw gateway stop --force`, and restore starts it again. Success is reported only after the local port changes. It is off until `[openclaw]` is set in `config/modes.toml`.
@@ -126,10 +126,12 @@ The single long page is now four Thai pages: today, machine, approvals, and syst
 
 `core/mcp_server.py` gives OpenClaw four read-only tools. The locked example config and the test evidence are in [OPENCLAW.md](OPENCLAW.md). The §6.3 gate is PARTIAL: read-only use is proven only on Linux with a fake model.
 
-Two LOW task tools, `add_task` and `complete_task`, were added on 2026-12-26 after the owner approved them. They are **UNVERIFIED on Windows and with a real model**. On Linux, OpenClaw 2026.11.34 with a scripted model added and finished one task, and both changes reached the audit log.
+Three LOW task tools change tasks. The owner approved `add_task` and `complete_task` on 2026-12-26, then asked the bot to delete a task, which nothing in MasterControl could do. `remove_task` and the dashboard command `remove task ID` were added for that. A removed task stays in the database as `cancelled`.
 
-- [ ] After merging, update the PC, change the bot's own `AGENTS.md`, which still says it cannot add or finish tasks, and restart the Gateway.
-- [ ] In Telegram, add a task due tomorrow evening and compare its date and time with `/todo`. Finish it and confirm it leaves the list.
+- [x] Add and finish a task with the real model. Verified 2026-12-26 on the owner's PC through the local Gateway, once each: "พรุ่งนี้ 2 ทุ่ม" was saved as the correct date and time, the right task was finished, and the audit log recorded both.
+- [ ] Do the same from Telegram and compare with `/todo`.
+- [ ] `remove_task` is **UNVERIFIED on Windows and with a real model**. After merging, add its name to `gatewayPolicy.allow`, update the bot's `AGENTS.md`, and restart the Gateway. Remove a task in Telegram and confirm it leaves `/todo`.
+- [x] Open Chrome from Telegram. Verified 2026-12-26: the command ran only after Allow once, exited with 0, and a new Chrome process started.
 
 Owner-PC check, 2026-12-25, OpenClaw 2026.9.8 (installed earlier through npm, with the owner's own approval plugin and Telegram):
 
@@ -162,7 +164,7 @@ Owner-PC check, 2026-12-25, OpenClaw 2026.9.8 (installed earlier through npm, wi
 - All actions must follow: validate -> permission -> approval (when required) -> execute -> verify -> log. LLMs and Agents do not grant permissions or approve actions.
 - **Skills (current implementation):** Skills are local Python extensions running in the same process as MasterControl. They are not an OS sandbox; capability declarations are permission metadata, not isolation. Skills remain opt-in. The Hybrid model (Markdown-only Instruction Skills and Markdown + TOML + Python Action Skills) is planned for Phase 4.6; it is not implemented yet. SKILL.md must never grant permissions or bypass the existing Security Core.
 - **Phase 5 AI groundwork (PR #33 merged; CI verified):** the repository now has an AI Provider protocol, deterministic MockProvider, configuration-only stubs for Groq/Gemini/GitHub Models, ProviderRouter, strict Pydantic ActionProposal validation, Core-owned Skill proposal submission, and default private-field redaction. The provider stubs do not make API/network requests. Live provider clients, Budget Manager, completed L0–L3 routing, and AI Debate remain unimplemented. Provider terms, support, and quotas must be checked when implementation begins. Local LLM is not the default; any local option remains optional and off during gaming.
-- **OpenClaw** is the first candidate for the daily interface and task routing, subject to the Phase 6 decision gate in the master plan (§6.3). The owner approved a read-only connector trial on 2026-12-25 and two LOW task tools on 2026-12-26; no other action tools are approved. MasterControl retains permission and execution authority.
+- **OpenClaw** is the first candidate for the daily interface and task routing, subject to the Phase 6 decision gate in the master plan (§6.3). The owner approved a read-only connector trial on 2026-12-25 and LOW task tools on 2026-12-26; no other action tools are approved. MasterControl retains permission and execution authority.
 - **Discord** is a communication and approval channel planned separately in Phase 7; it is not the Agent Runtime. Existing notification checks in Phase 1 do not mean the planned command/approval bot is complete.
 - BIOS-based Auto-Boot was dropped. Morning SITREP belongs to the planned Proactive Intelligence work in Phase 8; it is not recorded here as a completed feature.
 - Gaming Lock, Gaming Mode 2.0, and Auto-Wingman were consolidated into the existing Mode Engine. Do not add any control of fans/MSI Center or interaction with game/anti-cheat processes.

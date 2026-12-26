@@ -207,7 +207,7 @@ class AlertEngine:
         deadline = config["deadline"]
         result: list[int] = []
         for task in fetch_all(
-            "SELECT id, description, due_at FROM tasks WHERE status NOT IN ('completed', 'done') AND due_at IS NOT NULL",
+            "SELECT id, description, due_at FROM tasks WHERE status NOT IN ('completed', 'done', 'cancelled') AND due_at IS NOT NULL",
             db_path=self.db_path,
         ):
             try:

@@ -30,16 +30,19 @@ def test_bad_deadlines_are_rejected_instead_of_ignored(due):
         parse_task(f"x due {due}", NOW)
 
 
-def test_done_task_stops_its_reminder(tmp_path):
+@pytest.mark.parametrize("command", ["done task", "remove task"])
+def test_closed_task_stops_its_reminder(tmp_path, command):
     db = tmp_path / "db.sqlite"
     init_db(db)
     task_id = add_task("ส่งรายงาน", "2026-12-25T13:00:00", db)
     engine = AlertEngine(db, tmp_path / "none.toml", lambda: NOW, lambda *_: {})
     assert len(engine.evaluate()) == 1
-    assert handle_command(f"done task {task_id}", db)["ok"] is True
+    assert handle_command(f"{command} {task_id}", db)["ok"] is True
     assert engine.active_events() == []
     assert engine.evaluate(NOW + timedelta(minutes=20)) == []
-    assert handle_command("done task 99", db)["ok"] is False
+    assert due_soon(NOW, db_path=db) == []
+    assert handle_command(f"{command} 99", db)["ok"] is False
+    assert handle_command(f"{command} x", db)["ok"] is False
 
 
 def test_due_soon_includes_overdue_but_not_later_or_finished_tasks(tmp_path):

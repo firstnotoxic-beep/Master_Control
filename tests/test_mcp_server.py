@@ -46,7 +46,7 @@ def test_only_task_tools_can_write(db):
         "list_open_tasks", "list_active_alerts", "list_pending_approvals", "get_machine_status",
     }
     assert {name for name, tool in tools.items() if not tool["annotations"]["readOnlyHint"]} == {
-        "add_task", "complete_task",
+        "add_task", "complete_task", "remove_task",
     }
     assert all(tool["inputSchema"]["additionalProperties"] is False for tool in tools.values())
 
@@ -107,6 +107,18 @@ def test_finishing_needs_the_matching_open_task(db):
     assert rows(db, "SELECT details, actor FROM action_log WHERE action = 'done_task'") == [
         (f"#{first} เลข", "openclaw")
     ]
+
+
+def test_removed_task_leaves_the_list_but_stays_in_the_database(db):
+    task_id = call(db, "add_task", description="ส่งบทคัดย่อ")["id"]
+    refused(db, "remove_task", id=task_id, description="งานอื่น")
+    assert call(db, "remove_task", id=task_id, description="ส่งบทคัดย่อ")["removed"] is True
+    assert call(db, "list_open_tasks")["total"] == 0
+    assert rows(db, "SELECT description, status FROM tasks") == [("ส่งบทคัดย่อ", "cancelled")]
+    assert rows(db, "SELECT details, risk_level, actor FROM action_log WHERE action = 'remove_task'") == [
+        (f"#{task_id} ส่งบทคัดย่อ", "LOW", "openclaw")
+    ]
+    assert call(db, "add_task", description="ส่งบทคัดย่อ")["added"] is True
 
 
 def test_long_task_can_be_finished_with_the_text_that_was_listed(db):

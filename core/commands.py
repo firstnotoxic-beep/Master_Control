@@ -11,7 +11,7 @@ from core.brief import build_brief
 from core.db import DEFAULT_DB_PATH, execute, fetch_all, init_db
 from core.modes import ModeConfigError, plan_mode
 from core.permissions import requires_approval, risk_for_action
-from core.tasks import add_task, complete_task, due_soon, parse_task
+from core.tasks import add_task, complete_task, due_soon, parse_task, remove_task
 
 
 def handle_command(
@@ -65,7 +65,7 @@ def handle_command(
         action, details = "help", "แสดงคำสั่งที่รองรับ"
         result["message"] = (
             "status, alerts status, snooze <alert_id> <15|30|60>, ack <alert_id>, "
-            "vacation on/off, skip bedtime, add task <รายละเอียด> [due YYYY-MM-DD HH:MM], done task <id>, list tasks, brief, gaming mode, "
+            "vacation on/off, skip bedtime, add task <รายละเอียด> [due YYYY-MM-DD HH:MM], done task <id>, remove task <id>, list tasks, brief, gaming mode, "
             "focus mode, mode status, restore mode [session_id], top processes, skills, "
             "skill enable NAME, run task_list.add {\"description\":\"...\"}, "
             "run task_list.list {}, run task_list.done {\"task_id\":1}, "
@@ -99,6 +99,14 @@ def handle_command(
         if description is None:
             return {"ok": False, "action": action, "message": "ไม่พบงานนี้"}
         result["message"] = f"เสร็จแล้ว: {description}"
+    elif lowered.startswith("remove task "):
+        action, details = "remove_task", lowered[12:].strip()
+        if not details.isdecimal():
+            return {"ok": False, "action": action, "message": "ใช้ remove task <id>"}
+        description = remove_task(int(details), db_path)
+        if description is None:
+            return {"ok": False, "action": action, "message": "ไม่พบงานนี้"}
+        result["message"] = f"เอางานออกแล้ว: {description}"
     elif lowered == "list tasks":
         action, details = "list_tasks", "แสดงรายการ task"
         tasks = fetch_all(
