@@ -6,7 +6,7 @@ Owner is a beginner who mostly directs AI to write code. Explain simply. Chat wi
 
 ## Read first
 1. `docs/STATUS.md` - single source of truth for implemented work, current phase, VERIFIED vs UNVERIFIED results, and pending real-machine checks.
-2. `docs/THE_GRID_MASTER_PLAN.md` - target architecture, principles, and unified roadmap. Read §1.1 first: it holds the owner's latest decisions, the current task order, and the questions that are still open. It is a plan, not evidence that a feature exists; `docs/STATUS.md` wins whenever implementation status differs.
+2. `docs/THE_GRID_MASTER_PLAN.md` - target architecture, principles, and unified roadmap. Read §1.1 first: it holds the owner's latest decisions and the current task order. It is a plan, not evidence that a feature exists; `docs/STATUS.md` wins whenever implementation status differs.
 3. Read other relevant documents such as `docs/SKILLS.md` and `docs/SECURITY.md` before changing Skills or security behavior.
 
 The old `docs/BLUEPRINT.md` is not present in the repository. Use `docs/THE_GRID_MASTER_PLAN.md` for the current architecture and roadmap reference.

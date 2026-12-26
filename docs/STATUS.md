@@ -189,7 +189,7 @@ Owner-PC check, 2026-12-25, OpenClaw 2026.9.8 (installed earlier through npm, wi
 
 ### Delivery order (owner decisions, 2026-12-26)
 
-Phase numbers track historical scope only. The owner develops this project continuously, one real problem at a time, so the phases do not all have to be built. [Master plan §1.1](THE_GRID_MASTER_PLAN.md) holds the details and the open questions. None of these is finished:
+Phase numbers track historical scope only. The owner develops this project continuously, one real problem at a time, so the phases do not all have to be built. [Master plan §1.1](THE_GRID_MASTER_PLAN.md) holds the details. None of these is finished:
 
 1. Reminders: separate deadlines from one-time reminders. Send to Discord, and to Telegram only when Discord fails. Send late reminders when the PC starts.
 2. Gaming Mode from chat, with an approval card every time.
@@ -257,5 +257,4 @@ Implementation landed in [PR #31 — diagnostics and action preview](https://git
 
 ## Open questions / prerequisites
 - Before giving OpenClaw any MEDIUM or higher tool: inspect its installed version, configuration, enabled tools/plugins/hooks, and all routes that could bypass MasterControl. This status document authorizes no new tool.
-- The open owner decisions are in [master plan §1.1](THE_GRID_MASTER_PLAN.md).
 - Confirm the Python version on the target machine (the project baseline is Python 3.11+).
