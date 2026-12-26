@@ -15,6 +15,7 @@ from core.alerts import AlertEngine
 from core.classroom import sync_if_due
 from core.db import DEFAULT_DB_PATH
 from core.message_watch import poll
+from core.notify import retry_waiting
 
 LOGGER = logging.getLogger(__name__)
 
@@ -76,6 +77,10 @@ def run_scheduler(
             except (OSError, ValueError, sqlite3.Error):
                 # A locked database or a config typo must not end all reminders.
                 LOGGER.exception("Reminder check failed; trying again next round")
+            try:
+                retry_waiting(db_path)
+            except (OSError, ValueError, sqlite3.Error):
+                LOGGER.exception("Late notifications were not sent; trying again next round")
             event.wait(max(30, min(60, interval_seconds)))
 
 

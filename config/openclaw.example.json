@@ -18,12 +18,15 @@
     "gatewayPolicy": {
       "allow": [
         "mastercontrol__list_open_tasks",
+        "mastercontrol__list_reminders",
         "mastercontrol__list_active_alerts",
         "mastercontrol__list_pending_approvals",
         "mastercontrol__get_machine_status",
         "mastercontrol__add_task",
         "mastercontrol__complete_task",
-        "mastercontrol__remove_task"
+        "mastercontrol__remove_task",
+        "mastercontrol__add_reminder",
+        "mastercontrol__cancel_reminder"
       ]
     }
   },

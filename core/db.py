@@ -5,7 +5,7 @@ import sqlite3
 from pathlib import Path
 from typing import Any
 
-SCHEMA_VERSION = 5
+SCHEMA_VERSION = 6
 DEFAULT_DB_PATH = Path("data/mastercontrol.db")
 
 
@@ -183,6 +183,21 @@ def init_db(db_path: str | Path = DEFAULT_DB_PATH) -> None:
             connection.execute("CREATE UNIQUE INDEX IF NOT EXISTS tasks_external_id ON tasks (external_id)")
             connection.execute(
                 "UPDATE settings SET value = '5' WHERE key = 'schema_version'"
+            )
+        if current_version < 6:
+            connection.execute(
+                """
+                CREATE TABLE IF NOT EXISTS reminders (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    text TEXT NOT NULL,
+                    remind_at TEXT NOT NULL,
+                    status TEXT NOT NULL DEFAULT 'waiting',
+                    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+                )
+                """
+            )
+            connection.execute(
+                "UPDATE settings SET value = '6' WHERE key = 'schema_version'"
             )
 
 

@@ -83,12 +83,26 @@ Tested with mocks. The today page and a second scheduler process were also tried
 - Skill Python is imported only when an authorised action starts. Enabling a Skill checks its syntax and required functions without running it.
 - `restore_mode` and `config_restore` approvals work once.
 
-The scheduler starts with Windows only after `python -m core.startup on`. No reminder is sent while the PC is off or asleep.
+The scheduler starts with Windows only after `python -m core.startup on`. No reminder is sent while the PC is off or asleep. One-time reminders are sent late; see the next section.
 
 - [x] Start `python -m core.scheduler`, add a task due in one hour, and confirm a Windows toast.
-- [ ] Set `DISCORD_WEBHOOK_URL` and confirm the same reminder reaches the phone.
 - [x] Start a second scheduler; confirm it exits and says one is already running. Verified 2026-12-26.
 - [x] `[openclaw]` is set on the owner's PC, and a dry-run plan included OpenClaw. Confirm Gaming Mode stops it, RAM is freed, and restore brings it back. Verified 2026-12-26 from a throwaway copy: the Gateway stopped in 21 seconds and freed about 650 MB, restore took 65 seconds, and the bot answered steadily 90 seconds after restore began.
+
+## One-time reminders and phone channels (UNVERIFIED on Windows)
+
+This is item 1 of the delivery order. It was tested with mocks. The real scheduler was also run once on Linux against a local fake Discord server: a missed reminder waited while the server was down, then arrived once, marked as late.
+
+- `remind TEXT at YYYY-MM-DD HH:MM` sends one notice at that time, also in quiet hours. `list reminders` and `cancel reminder ID` manage them. OpenClaw has the same three abilities as LOW tools. The database is now schema v6.
+- If the PC was off or asleep, the reminder is sent when the scheduler runs again and shows the original time.
+- Phone notices go to Discord. Telegram is used only when Discord fails. MasterControl cannot see a Discord message that was accepted but not shown on the phone.
+- If no channel answers because of a network or server problem, all waiting notices are sent later as one message, for up to 12 hours. Wrong settings, such as a deleted webhook, are not retried.
+- `python -m core.notify` sends a test to both channels.
+- Fixed: the scheduler stopped completely if `config/alerts.toml` had no `[deadline]` section. A brief over 2,000 characters was refused by Discord; it is now shortened. Names in a notice can no longer ping people in Discord.
+
+- [ ] Fill in `DISCORD_WEBHOOK_URL`, `TELEGRAM_BOT_TOKEN`, and `TELEGRAM_CHAT_ID` in `.env`, run `python -m core.notify`, and confirm both messages reach the phone.
+- [ ] Set a reminder two minutes ahead from chat; confirm it arrives once in Discord and Windows.
+- [ ] Set a reminder, turn the PC off past its time, and confirm the late notice after sign-in.
 
 ## Classroom and morning brief, round 3 (UNVERIFIED on Windows)
 
@@ -124,7 +138,7 @@ The single long page is now four Thai pages: today, machine, approvals, and syst
 
 ## OpenClaw connector (UNVERIFIED on Windows)
 
-`core/mcp_server.py` gives OpenClaw four read-only tools and three LOW task tools. The locked example config and the test evidence are in [OPENCLAW.md](OPENCLAW.md). The §6.3 gate is PARTIAL: read-only use is proven only on Linux with a fake model.
+`core/mcp_server.py` gives OpenClaw five read-only tools and five LOW tools for tasks and reminders. The locked example config and the test evidence are in [OPENCLAW.md](OPENCLAW.md). The §6.3 gate is PARTIAL: read-only use is proven only on Linux with a fake model.
 
 Three LOW task tools change tasks. The owner approved `add_task` and `complete_task` on 2026-12-26, then asked the bot to delete a task, which nothing in MasterControl could do. `remove_task` and the dashboard command `remove task ID` were added for that. A removed task stays in the database as `cancelled`.
 
@@ -165,7 +179,7 @@ Owner-PC check, 2026-12-25, OpenClaw 2026.9.8 (installed earlier through npm, wi
 - All actions must follow: validate -> permission -> approval (when required) -> execute -> verify -> log. LLMs and Agents do not grant permissions or approve actions.
 - **Skills (current implementation):** Skills are local Python extensions running in the same process as MasterControl. They are not an OS sandbox; capability declarations are permission metadata, not isolation. Skills remain opt-in. The Hybrid model (Markdown-only Instruction Skills and Markdown + TOML + Python Action Skills) is planned for Phase 4.6; it is not implemented yet. SKILL.md must never grant permissions or bypass the existing Security Core.
 - **Phase 5 AI groundwork (PR #33 merged; CI verified):** the repository now has an AI Provider protocol, deterministic MockProvider, configuration-only stubs for Groq/Gemini/GitHub Models, ProviderRouter, strict Pydantic ActionProposal validation, Core-owned Skill proposal submission, and default private-field redaction. The provider stubs do not make API/network requests. Live provider clients, Budget Manager, completed L0–L3 routing, and AI Debate remain unimplemented. Provider terms, support, and quotas must be checked when implementation begins. Local LLM is not the default; any local option remains optional and off during gaming.
-- **OpenClaw** is the first candidate for the daily interface and task routing, subject to the Phase 6 decision gate in the master plan (§6.3). The owner approved a read-only connector trial on 2026-12-25 and LOW task tools on 2026-12-26. Gaming Mode from chat, with an approval card every time, is agreed but not built. No other action tools are approved. MasterControl retains permission and execution authority.
+- **OpenClaw** is the first candidate for the daily interface and task routing, subject to the Phase 6 decision gate in the master plan (§6.3). The owner approved a read-only connector trial on 2026-12-25 and LOW task and reminder tools on 2026-12-26. Gaming Mode from chat, with an approval card every time, is agreed but not built. No other action tools are approved. MasterControl retains permission and execution authority.
 - **Discord** is the owner's preferred channel for reminders, and later for chat and approvals through OpenClaw. Telegram is the backup. This replaces the separate Phase 7 bot. It is not the Agent Runtime. Existing notification checks in Phase 1 do not mean the planned command/approval bot is complete.
 - BIOS-based Auto-Boot was dropped. Morning SITREP belongs to the planned Proactive Intelligence work in Phase 8; it is not recorded here as a completed feature.
 - Gaming Lock, Gaming Mode 2.0, and Auto-Wingman were consolidated into the existing Mode Engine. Do not add any control of fans/MSI Center or interaction with game/anti-cheat processes.
@@ -182,14 +196,14 @@ Owner-PC check, 2026-12-25, OpenClaw 2026.9.8 (installed earlier through npm, wi
 | 4.5 | Reliability & Security | Implementation from PR #31/#32 is merged to main and CI verified; partially verified on owner Windows PC (2026-11-07): diagnostics only; action preview, audit, config recovery, and failure paths verified 2026-12-26 in throwaway copies |
 | 5 | AI Provider & Intelligence: Provider Layer, Budget Manager, L0-L3 routing, AI Debate | Foundation merged in PR #33 and CI verified; live Provider clients, Budget Manager, full routing and AI Debate remain planned |
 | 6 | Agent Manager & Runtime Gate: Agent/Sub-Agent lifecycle and conditional OpenClaw Decision Gate | Planned |
-| 7 | Discord: reminders from MasterControl, then chat and approvals through OpenClaw | Webhook reminders exist but are not set up on the owner's PC; Telegram backup, chat, and approvals are planned |
+| 7 | Discord: reminders from MasterControl, then chat and approvals through OpenClaw | Reminders with a Telegram backup are built but not set up on the owner's PC; chat and approvals are planned |
 | 8 | Proactive Intelligence: Task Engine, Morning SITREP, event/rule-based monitoring | Planned |
 | 9 | The Grid Desktop Experience: tray, hotkey/overlay, Notification Center, privacy/provider/budget/agent controls, file intelligence | Planned |
 | 10 | Ecosystem & Maintenance: versioning, compatibility, extension review, backup, recovery, and maintenance | Planned |
 
 ### Delivery order (owner decisions, 2026-12-26)
 
-Phase numbers track historical scope only. The owner develops this project continuously, one real problem at a time, so the phases do not all have to be built. [Master plan §1.1](THE_GRID_MASTER_PLAN.md) holds the details. None of these is finished:
+Phase numbers track historical scope only. The owner develops this project continuously, one real problem at a time, so the phases do not all have to be built. [Master plan §1.1](THE_GRID_MASTER_PLAN.md) holds the details. Item 1 is built and waits for owner-PC checks. The others are not started:
 
 1. Reminders: separate deadlines from one-time reminders. Send to Discord, and to Telegram only when Discord fails. Send late reminders when the PC starts.
 2. Gaming Mode from chat, with an approval card every time.
