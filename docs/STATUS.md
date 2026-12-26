@@ -194,9 +194,9 @@ Phase numbers track historical scope only. The owner develops this project conti
 1. Reminders: separate deadlines from one-time reminders. Send to Discord, and to Telegram only when Discord fails. Send late reminders when the PC starts.
 2. Gaming Mode from chat, with an approval card every time.
 3. OpenClaw chat and approvals in Discord, with Telegram as the backup.
-4. Let the bot ask Claude, GPT, or Gemini through a supported CLI or API, with approval before each message is sent.
+4. Let the bot ask Claude, GPT, or Gemini through a supported CLI or API. One approval covers one session with one AI. The bot never opens the owner's other chats.
 
-The proposed MEDIUM/HIGH two-model review is **not implemented**, and the owner has not decided how far to apply it. CRITICAL remains denied. Do not start Phase 4.6–4.7, the Agent Manager, Budget Manager, or AI Debate until the owner decides.
+MEDIUM actions need the owner's approval every time. HIGH actions also need the two-model review, which is **not implemented**, so keep HIGH actions off on new channels. CRITICAL remains denied. Phase 4.6–4.7, the Agent Manager, Budget Manager, and AI Debate are parked until the owner asks for them.
 
 ## Remaining real-machine checks
 
@@ -257,5 +257,5 @@ Implementation landed in [PR #31 — diagnostics and action preview](https://git
 
 ## Open questions / prerequisites
 - Before giving OpenClaw any MEDIUM or higher tool: inspect its installed version, configuration, enabled tools/plugins/hooks, and all routes that could bypass MasterControl. This status document authorizes no new tool.
-- The two open owner decisions are in [master plan §1.1](THE_GRID_MASTER_PLAN.md).
+- The open owner decisions are in [master plan §1.1](THE_GRID_MASTER_PLAN.md).
 - Confirm the Python version on the target machine (the project baseline is Python 3.11+).
