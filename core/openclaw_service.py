@@ -9,7 +9,8 @@ import time
 
 LOGGER = logging.getLogger(__name__)
 DEFAULT_PORT = 18789
-COMMAND_TIMEOUT_SECONDS = 60
+# On the owner's PC the start command took 66 seconds because it waits for the Gateway.
+COMMAND_TIMEOUT_SECONDS = 180
 CHECK_ATTEMPTS = 10
 
 

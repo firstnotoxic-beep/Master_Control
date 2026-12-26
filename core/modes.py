@@ -78,10 +78,7 @@ def _load_config(config_path: str | Path = DEFAULT_CONFIG_PATH) -> dict[str, Any
                 raise ModeConfigError("closeable ต้องเป็นชื่อโปรเซสแบบข้อความ")
             if "*" in item or "?" in item or item != Path(item).name or not item.lower().endswith(".exe"):
                 raise ModeConfigError(f"closeable ต้องเป็นชื่อ .exe แบบ exact: {item}")
-            if isinstance(mode.get("restore_path", {}), dict) and item in mode.get("restore_path", {}):
-                restore_path = mode["restore_path"][item]
-                if not Path(restore_path).is_absolute():
-                    raise ModeConfigError(f"restore_path ต้องเป็น absolute path: {item}")
+        mode["restore_path"] = _restore_paths(mode.get("restore_path", {}))
         for item in keep:
             if not isinstance(item, str) or "*" in item or "?" in item:
                 raise ModeConfigError(f"keep ต้องเป็นชื่อแบบ exact: {item}")
@@ -91,6 +88,25 @@ def _load_config(config_path: str | Path = DEFAULT_CONFIG_PATH) -> dict[str, Any
     config["protected"] = protected
     config["openclaw"] = _openclaw_config(config.get("openclaw"))
     return config
+
+
+def _restore_paths(section: Any, prefix: str = "") -> dict[str, str]:
+    """Return process names and paths, including names written without quotes.
+
+    TOML reads an unquoted `Notepad.exe = "..."` as a table `Notepad` with a key `exe`.
+    """
+    if not isinstance(section, dict):
+        raise ModeConfigError("restore_path ต้องเป็นตารางของชื่อ .exe กับ path")
+    paths: dict[str, str] = {}
+    for key, value in section.items():
+        name = f"{prefix}{key}"
+        if isinstance(value, dict):
+            paths.update(_restore_paths(value, f"{name}."))
+        elif not isinstance(value, str) or not Path(value).is_absolute():
+            raise ModeConfigError(f"restore_path ต้องเป็น absolute path: {name}")
+        else:
+            paths[name] = value
+    return paths
 
 
 def _openclaw_config(section: Any) -> dict[str, Any] | None:
@@ -108,12 +124,9 @@ def _openclaw_config(section: Any) -> dict[str, Any] | None:
 
 
 def _restore_path(mode: dict[str, Any], process_name: str) -> str | None:
-    paths = mode.get("restore_path", {})
-    if not isinstance(paths, dict):
-        return None
-    for name, path in paths.items():
+    for name, path in mode["restore_path"].items():
         if name.lower() == process_name.lower():
-            return str(path)
+            return path
     return None
 
 

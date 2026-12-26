@@ -43,6 +43,14 @@ Known limits of that setup:
 - `run_command` does not go through MasterControl permissions or its audit log.
 - Only the date, the current folder, and plain file or folder reads inside its sandbox run without approval. Before 2026-12-25, reads elsewhere, the clipboard, and environment variables also ran without asking.
 
+### Fixes on the owner's PC, 2026-12-26
+
+OpenClaw had updated itself to 2026.11.34. Its Gateway then stopped answering for minutes and used a full CPU core. A CPU profile showed 98% of the time in its folder watcher. Setting `skills.load.watch` to `false` in `openclaw.json` stopped this. New or changed skills now need a Gateway restart.
+
+A small local plugin in `~/.openclaw/extensions/mastercontrol-todo` adds `/todo`. It calls `list_open_tasks` directly, so the list does not go to a model. It is not in this repository. The bot's own `AGENTS.md` now tells it to check tasks before every answer and to refuse personal files while a cloud model is in use. These two rules depend on the model and are not a security boundary.
+
+The Gateway needs one to three minutes after a restart before it answers normally. Do not interrupt `openclaw gateway restart`; doing so left the Gateway stopped.
+
 ### Use FreeLLMAPI instead of a local model
 
 A local model holds RAM and GPU memory while the PC is in use. [FreeLLMAPI](https://freellmapi.co) runs on the PC and forwards requests to free cloud services. **Chat text, task lists, and tool results then leave the PC.** Enable only providers whose data terms are acceptable. Google's free Gemini tier, for example, uses content to improve its products.
@@ -64,7 +72,7 @@ command = "C:\\Users\\YOUR_NAME\\AppData\\Roaming\\npm\\openclaw.cmd"
 port = 18789
 ```
 
-After approval, Gaming Mode runs `openclaw gateway stop --force` and checks that the port closed. Restoring the session starts the service again. MasterControl never kills `node.exe`, because other programs use it. This is untested with a real service, and a Gateway installed by Windows Hub may not respond to these commands.
+After approval, Gaming Mode runs `openclaw gateway stop --force` and checks that the port closed. Restoring the session starts the service again. MasterControl never kills `node.exe`, because other programs use it. On the owner's PC on 2026-12-26, stopping took 18 seconds and starting took 66. A Gateway installed by Windows Hub may not respond to these commands.
 
 This does not stop a local model server such as Ollama, which can hold GPU memory. Stop it separately before a game.
 

@@ -227,3 +227,22 @@ def test_invalid_config_refuses_mode(tmp_path):
     config.write_text("[modes.gaming]\ncloseable = [\n", encoding="utf-8")
     with pytest.raises(ModeConfigError):
         plan_mode("gaming", config, lambda _: [])
+
+
+@pytest.mark.parametrize("key", ['"Notepad.exe"', "Notepad.exe", '"notepad.EXE"'])
+def test_restore_path_is_found_with_or_without_quotes(tmp_path, key):
+    config = write_config(tmp_path)
+    program = tmp_path / "notepad.exe"
+    text = config.read_text(encoding="utf-8")
+    config.write_text(f"{text}\n[modes.gaming.restore_path]\n{key} = '{program}'\n", encoding="utf-8")
+    plan = plan_mode("gaming", config, lambda _: [fake_process("Notepad.exe")])
+    assert plan["close"][0]["restore_path"] == str(program)
+
+
+@pytest.mark.parametrize("line", ["Notepad.exe = 'notepad.exe'", '"Notepad.exe" = 5'])
+def test_unusable_restore_path_is_rejected(tmp_path, line):
+    config = write_config(tmp_path)
+    text = config.read_text(encoding="utf-8")
+    config.write_text(f"{text}\n[modes.gaming.restore_path]\n{line}\n", encoding="utf-8")
+    with pytest.raises(ModeConfigError):
+        plan_mode("gaming", config, lambda _: [])

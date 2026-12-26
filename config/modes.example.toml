@@ -17,7 +17,7 @@ closeable = ["Notepad.exe"]
 keep = []
 
 [modes.gaming.restore_path]
-Notepad.exe = "C:\\Windows\\System32\\notepad.exe"
+"Notepad.exe" = "C:\\Windows\\System32\\notepad.exe"
 
 [modes.focus]
 closeable = []
