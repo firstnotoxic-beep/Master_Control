@@ -34,6 +34,27 @@ Confirmed on the owner's PC:
 
 Not tested in this pass: approvals, Gaming and Focus Mode, restore, Discord delivery, a second scheduler, start with Windows, the morning brief, Classroom, message notices, and OpenClaw. Headings below stay UNVERIFIED until all their checks are done.
 
+## Owner-PC Windows verification log — 2026-12-26
+Run by an AI agent on the owner's PC while the owner was away, at the owner's request. The checks used throwaway copies of the repository with their own databases and settings. Processes, files, notifications, and the dashboard were real. The agent gave the test approvals itself, only in those copies.
+
+Confirmed:
+- `ruff check .` passed. `pytest -q`: 187 passed, 4 skipped.
+- Databases with the v1, v2, v3, and v4 schema moved to v5 and kept their task, approval, and log rows.
+- Gaming Mode listed a real Notepad and left it open, closed it after approval, and refused the same approval again. Discord was never listed for closing.
+- **Bug found and fixed:** restore never reopened Notepad. The example config had `Notepad.exe` without quotes, which TOML reads as a table. Both forms now work, and an unusable path is rejected. Restore then reopened a real Notepad.
+- **Bug found and fixed:** starting OpenClaw took 66 seconds, but MasterControl stopped waiting after 60. It now waits up to 180. Stopping took 18 seconds.
+- Skills: enable, run, disable, a new process, path and junction escapes, a crash, a revoked permission, expired and denied requests, single use, and blocked audit logging behaved as designed.
+- Config backup, HIGH approval, restore, rollback copy, and rejection of a changed backup worked. The backup did not contain `.env` data.
+- Reminders: a bedtime notice fired at its time and a deadline notice was a Warning. Both reached Windows. Repeat, snooze, acknowledge, and vacation worked. The scheduler used 0.05 seconds of CPU in 100 seconds and 51 MB of RAM. A second scheduler exited with a message.
+- GPU and RAM values matched `nvidia-smi` and Windows.
+- All four dashboard pages opened with readable Thai text. One request was denied and one approved with the buttons, and only the approved one ran.
+- Classroom passed 20 of 20 checks on Windows against a local fake Google server. **No real Google account was used.**
+- The owner's scheduler was not running. It was started with the owner's startup file, and the morning brief reached Windows.
+
+Known behavior: a Skill that rejects its input, such as a wrong file name, is disabled until it is enabled again.
+
+Still open: Discord delivery (no webhook is set), a real Classroom account, LINE and Instagram, approval through Telegram, and a real Windows sign-in.
+
 ## Security and reliability fixes, round 1 (UNVERIFIED on Windows)
 
 Tested with mocks only. Owner-PC checks are listed below.
@@ -47,8 +68,8 @@ Tested with mocks only. Owner-PC checks are listed below.
 Round 2 below closes the gaps that this round left open.
 
 - [x] Run `python -m streamlit run app/dashboard.py` without an address option; confirm port 8501 listens on `127.0.0.1` only.
-- [ ] With only an empty Notepad open, request gaming mode; confirm Notepad is listed, stays open before approval, and closes after approval.
-- [ ] Confirm the same approval cannot run a second time.
+- [x] With only an empty Notepad open, request gaming mode; confirm Notepad is listed, stays open before approval, and closes after approval. Verified 2026-12-26.
+- [x] Confirm the same approval cannot run a second time. Verified 2026-12-26.
 
 ## Reminders, gaming, and approval fixes, round 2 (UNVERIFIED on Windows)
 
@@ -65,8 +86,8 @@ The scheduler starts with Windows only after `python -m core.startup on`. No rem
 
 - [x] Start `python -m core.scheduler`, add a task due in one hour, and confirm a Windows toast.
 - [ ] Set `DISCORD_WEBHOOK_URL` and confirm the same reminder reaches the phone.
-- [ ] Start a second scheduler; confirm it exits and says one is already running.
-- [ ] `[openclaw]` is set on the owner's PC, and a dry-run plan included OpenClaw. Confirm Gaming Mode stops it, RAM is freed, and restore brings it back.
+- [x] Start a second scheduler; confirm it exits and says one is already running. Verified 2026-12-26.
+- [ ] `[openclaw]` is set on the owner's PC, and a dry-run plan included OpenClaw. Confirm Gaming Mode stops it, RAM is freed, and restore brings it back. Partial, 2026-12-26: MasterControl's stop and start functions worked with the real Gateway. The full Gaming Mode path was not run with OpenClaw.
 
 ## Classroom and morning brief, round 3 (UNVERIFIED on Windows)
 
@@ -97,8 +118,8 @@ On 2026-12-25 the packages were installed on the owner's PC, and `python -m core
 
 The single long page is now four Thai pages: today, machine, approvals, and system. Approval cards list concrete effects, and request text is shown as plain text. The dashboard needs Streamlit 1.52 or newer. The CPU value is now measured over 0.2 seconds because readings without an interval are unreliable inside Streamlit. AppTest covers the pages with a temporary database and mocked actions.
 
-- [ ] Open all four pages on the owner's PC; confirm Thai text is readable and no page shows an error.
-- [ ] Confirm the telemetry button shows CPU, RAM, VRAM, and GPU temperature close to Task Manager and `nvidia-smi`.
+- [x] Open all four pages on the owner's PC; confirm Thai text is readable and no page shows an error. Verified 2026-12-26.
+- [x] Confirm the telemetry button shows CPU, RAM, VRAM, and GPU temperature close to Task Manager and `nvidia-smi`. Compared with `nvidia-smi` and Windows counters on 2026-12-26.
 
 ## OpenClaw read-only connector (UNVERIFIED on Windows)
 
@@ -117,7 +138,8 @@ Owner-PC check, 2026-12-25, OpenClaw 2026.9.8 (installed earlier through npm, wi
 
 - [ ] Run `python scripts/connect_freellmapi.py` and confirm the task count matches the dashboard.
 
-- [ ] Ask for open tasks in Telegram and compare the answer with the dashboard.
+- [ ] Ask for open tasks in Telegram and compare the answer with the dashboard. Partial, 2026-12-26: answers through the local Gateway were correct, but the model does not check again every time. `/todo` does not use a model and was correct 3 of 3 times. Telegram itself was not tested.
+- [x] Find why the Gateway stopped answering for minutes. A CPU profile showed 98% of the time in OpenClaw's folder watcher. With `skills.load.watch` set to `false`, 88 of 88 health checks in five minutes answered within 0.07 seconds. See [OPENCLAW.md](OPENCLAW.md).
 - [ ] In Telegram, approve one harmless command and deny another; confirm that only the approved one ran.
 - [ ] Confirm a request to use the built-in command tool is refused.
 - [ ] Measure OpenClaw CPU and RAM use on Windows. On Linux it used about 1.1 GB of RAM while idle, so it must not stay on during games.
@@ -168,21 +190,21 @@ Evaluate OpenClaw and FreeLLMAPI in isolation, then target a read-only Classroom
 - [x] Run `pytest -q`; confirm the dashboard opens. On 2026-11-07: 81 passed, 4 skipped; `app/dashboard.py` launched successfully on the owner's Windows PC.
 - [ ] Confirm notifications arrive as a Windows toast and through the existing Discord notification path.
 - [ ] Confirm any health endpoint binds to `127.0.0.1` only, or is removed.
-- [ ] Confirm `.env` is gitignored and no webhook URL is present in the repository.
+- [x] Confirm `.env` is gitignored and no webhook URL is present in the repository. Checked across the history on 2026-12-26; only a dummy address in a test matched.
 
 ### Phase 2
-- [ ] Compare dashboard CPU/RAM/VRAM/GPU temperature values with Task Manager and `nvidia-smi`.
-- [ ] Confirm "gaming mode" initially performs dry-run only and leaves Notepad open.
-- [ ] After approval, confirm Notepad closes, is verified gone, and is logged in `action_log` and `mode_sessions`.
-- [ ] Confirm "restore mode" relaunches Notepad; entries without `restore_path` must be reported honestly.
-- [ ] Confirm adding Discord.exe or an anti-cheat process to the closeable list is rejected.
+- [x] Compare dashboard CPU/RAM/VRAM/GPU temperature values with Task Manager and `nvidia-smi`. Compared with `nvidia-smi` and Windows counters on 2026-12-26.
+- [x] Confirm "gaming mode" initially performs dry-run only and leaves Notepad open. Verified 2026-12-26.
+- [x] After approval, confirm Notepad closes, is verified gone, and is logged in `action_log` and `mode_sessions`. Verified 2026-12-26.
+- [x] Confirm "restore mode" relaunches Notepad; entries without `restore_path` must be reported honestly. Verified 2026-12-26 after a fix.
+- [x] Confirm adding Discord.exe or an anti-cheat process to the closeable list is rejected. Verified 2026-12-26: the entry is accepted with a warning, but the process is never listed for closing.
 
 ### Phase 3
-- [ ] Verify migration v1->v2->v3 on an existing database with data.
-- [ ] Set bedtime two minutes ahead and confirm toast + Discord notification.
-- [ ] Set a task due in one hour and confirm Warning behavior repeats until acknowledged.
-- [ ] Confirm snooze works and vacation mode silences bedtime reminders.
-- [ ] Confirm only one scheduler instance runs and idle CPU use is near zero.
+- [x] Verify migration v1->v2->v3 on an existing database with data. Verified 2026-12-26.
+- [ ] Set bedtime two minutes ahead and confirm toast + Discord notification. The Windows part was verified on 2026-12-26; Discord is not set up.
+- [x] Set a task due in one hour and confirm Warning behavior repeats until acknowledged. Verified 2026-12-26; the repeat used a set clock.
+- [x] Confirm snooze works and vacation mode silences bedtime reminders. Verified 2026-12-26.
+- [x] Confirm only one scheduler instance runs and idle CPU use is near zero. Verified 2026-12-26.
 
 ### Phase 4.5 (CI verified; partial Windows verification)
 
@@ -191,15 +213,15 @@ Implementation landed in [PR #31 — diagnostics and action preview](https://git
 - [x] Run `python -m core.diagnostics check` on 2026-11-07. Result: WARN (database, schema v4, action_log probe, data/, and four manifests PASS; five optional Skill data directories WARN because they do not exist). Output reports `read_only=true` and `persistent_changes=false`; temporary probes are removed and the action-log probe is rolled back.
 - [ ] Preview an enabled Skill action; confirm capability, effective risk, target paths, and approval requirement are displayed, and that preview does not execute the Skill.
 - [ ] Use the dashboard audit filters for date range, Skill, and result; confirm returned rows and the row limit are correct.
-- [ ] Create a config backup, then request and approve a HIGH-risk restore; confirm the current config is backed up before replacement, rollback is available, corrupt backups are rejected, and `.env` is never included.
-- [ ] Verify expired approvals cannot be approved, a Skill crash is left failed and disabled, action-log write failure blocks Skill execution, and the fallback log refuses writes beyond its size limit without truncating prior evidence.
+- [x] Create a config backup, then request and approve a HIGH-risk restore; confirm the current config is backed up before replacement, rollback is available, corrupt backups are rejected, and `.env` is never included. Verified 2026-12-26.
+- [x] Verify expired approvals cannot be approved, a Skill crash is left failed and disabled, action-log write failure blocks Skill execution, and the fallback log refuses writes beyond its size limit without truncating prior evidence. Verified 2026-12-26.
 
 ### Phase 4
 - [x] Run `pytest -q` and `ruff check .` on Python 3.12.10 with the existing dependencies on 2026-11-07: 81 passed, 4 skipped; Ruff reported all checks passed.
-- [ ] Verify schema migration v3->v4 preserves existing tasks, approvals, and action_log rows.
-- [ ] Confirm no Skill loads unless listed in `config/skills.toml`; malformed manifests are skipped.
+- [x] Verify schema migration v3->v4 preserves existing tasks, approvals, and action_log rows. Verified 2026-12-26.
+- [x] Confirm no Skill loads unless listed in `config/skills.toml`; malformed manifests are skipped. Verified 2026-12-26.
 - [ ] Review each Skill source before enabling; confirm capability floors are raised and logged.
-- [ ] Confirm MEDIUM+ Skill actions remain pending until explicit approval and are logged after verification.
+- [x] Confirm MEDIUM+ Skill actions remain pending until explicit approval and are logged after verification. Verified 2026-12-26 with a HIGH test Skill.
 - [ ] Confirm quick_note rejects traversal and writes only within `data/notes/`.
 - [ ] Confirm brain_dump captures append-only timestamped notes only within `data/brain_dump/` and rejects symlink/junction/reparse escapes.
 - [ ] Confirm brain_dump list/search behavior, input limits, empty-search rejection, and fail-closed action-log behavior.
