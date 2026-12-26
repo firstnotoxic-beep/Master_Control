@@ -1,7 +1,7 @@
 <!-- วิธีต่อ OpenClaw กับ MasterControl ให้อ่านข้อมูล เพิ่มงาน ปิดงาน และเอางานออก -->
 # OpenClaw integration (trial)
 
-OpenClaw is the chat window. MasterControl keeps permissions, approvals, and the audit log. The owner approves requests only in the MasterControl dashboard.
+OpenClaw is the chat window. MasterControl keeps its own permissions, approvals, and audit log. The owner approves MasterControl requests only in its dashboard. OpenClaw's own `run_command` is approved in Telegram, outside MasterControl.
 
 ## What OpenClaw can do
 
@@ -76,7 +76,7 @@ A local model holds RAM and GPU memory while the PC is in use. [FreeLLMAPI](http
 
 The script checks the key, backs up `openclaw.json`, saves the key in OpenClaw's own key store, changes the model, restarts the Gateway, and asks one test question. It keeps the local model selectable. It turns off tool search, which costs extra requests, and removes the `gateway` administration tool from the bot. To undo it, copy the `openclaw.json.pre-freellmapi-*` backup over `openclaw.json` and restart the Gateway.
 
-`gatewayPolicy` does not limit native Codex tools or programs that a CLI harness runs. During the trial, use only a normal API model provider. Do not enable Windows node mode, extra plugins, or chat channels.
+`gatewayPolicy` does not limit native Codex tools or programs that a CLI harness runs. During the trial, use only a normal API model provider. Do not enable Windows node mode or extra plugins. Add a chat channel only when the owner agrees; Telegram is in use now.
 
 ## Stop OpenClaw while gaming
 
@@ -108,7 +108,7 @@ Not tested in that run: Windows, a real model, the Control UI, plugins, CPU/RAM 
 
 ## Target: one window on PC, phone, and tablet
 
-The owner wants OpenClaw to be the daily window on every device, including approvals. MasterControl stays in the background, and its dashboard is the fallback.
+The owner wants OpenClaw to be the daily window on every device, including approvals. Telegram is used now. Discord becomes the main channel later, with Telegram as the backup; see [master plan §1.1](THE_GRID_MASTER_PLAN.md). MasterControl stays in the background, and its dashboard is the fallback.
 
 An approval prototype was tested on 2026-12-25 with the same OpenClaw version, a fake tool, and a fake model. It is not in this repository.
 
