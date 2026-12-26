@@ -12,7 +12,7 @@ from core.classroom import is_connected, status, sync
 from core.commands import handle_command
 from core.db import DEFAULT_DB_PATH
 from core.message_watch import problem
-from core.scheduler import is_scheduler_running
+from core.scheduler_lock import is_scheduler_running
 from core.tasks import open_tasks
 
 st.title("วันนี้")

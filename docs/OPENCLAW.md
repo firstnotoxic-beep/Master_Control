@@ -1,7 +1,7 @@
 <!-- วิธีต่อ OpenClaw กับ MasterControl ให้อ่านข้อมูล จัดการงาน และตั้งเตือน -->
 # OpenClaw integration (trial)
 
-OpenClaw is the chat window. MasterControl keeps its own permissions, approvals, and audit log. The owner approves MasterControl requests only in its dashboard. OpenClaw's own `run_command` is approved in Telegram, outside MasterControl.
+OpenClaw is the chat window. MasterControl keeps its own permissions, approvals, and audit log. The owner approves MasterControl requests in its dashboard, except Gaming Mode, which can also be allowed on a chat card. OpenClaw's own `run_command` is approved in Telegram, outside MasterControl.
 
 ## What OpenClaw can do
 
@@ -75,7 +75,7 @@ The owner's `openclaw.json` now has a `gatewayPolicy.allow` list. It was added s
 A local model holds RAM and GPU memory while the PC is in use. [FreeLLMAPI](https://freellmapi.co) runs on the PC and forwards requests to free cloud services. **Chat text, task lists, and tool results then leave the PC.** Enable only providers whose data terms are acceptable. Google's free Gemini tier, for example, uses content to improve its products.
 
 1. Open FreeLLMAPI and copy the Unified API key from its Keys page.
-2. Run `python scripts/connect_freellmapi.py`. Add `--port` if the app does not use 3001. The Windows app on the owner's PC uses `--port 31415`. The key is typed into a hidden prompt.
+2. Run `python scripts/connect_freellmapi.py`. The default port is 31415, which the Windows app uses. Add `--port 3001` for a server that uses the older port. The key is typed into a hidden prompt.
 
 The script checks the key, backs up `openclaw.json`, saves the key in OpenClaw's own key store, changes the model, restarts the Gateway, and asks one test question. It keeps the local model selectable. It turns off tool search, which costs extra requests, and removes the `gateway` administration tool from the bot. To undo it, copy the `openclaw.json.pre-freellmapi-*` backup over `openclaw.json` and restart the Gateway.
 
@@ -97,6 +97,30 @@ This does not stop a local model server such as Ollama, which can hold GPU memor
 
 While OpenClaw is stopped, `python -m core.scheduler` still sends reminders to Windows and Discord.
 
+### Start Gaming Mode from chat
+
+The plugin in `openclaw_plugin/` adds one tool, `gaming_mode`. It takes no input, so the model cannot choose which programs close.
+
+1. The owner asks the bot. MasterControl plans from `config/modes.toml` and saves a pending request.
+2. A card lists every program that will close. The owner presses Allow or Deny. No answer in five minutes cancels it.
+3. The scheduler applies the allowed plan within about a minute and sends the result to Windows and Discord. OpenClaw cannot do this itself, because it is one of the programs that stop.
+4. Restore from the dashboard at the PC.
+
+The request is refused if the scheduler is not running, if nothing would close, or if the list does not fit on the card. An approval older than five minutes is not used, for example after the PC slept. The program names are not sent to the model.
+
+To install it, merge this into `openclaw.json`, add `gaming_mode` to `gatewayPolicy.allow` and `alsoAllow`, and restart the Gateway:
+
+```json
+"plugins": {
+  "load": { "paths": ["C:\\CHANGE_ME\\Master_Control\\openclaw_plugin"] },
+  "entries": {
+    "mastercontrol-gaming": { "enabled": true, "config": { "root": "C:\\CHANGE_ME\\Master_Control" } }
+  }
+}
+```
+
+`root` is required because OpenClaw runs plugins from a temporary copy.
+
 ## Decision gate (master plan §6.3): PARTIAL
 
 Tested on 2026-12-25 with OpenClaw 2026.12.20 on Linux, sample data, and a scripted fake model:
@@ -107,7 +131,7 @@ Tested on 2026-12-25 with OpenClaw 2026.12.20 on Linux, sample data, and a scrip
 | Model calls `exec` | **Command ran without a prompt** | Blocked |
 | Model calls `exec` through `dispatch_action` | Not tested | Blocked |
 
-Not tested in that run: Windows, a real model, the Control UI, plugins, CPU/RAM use while idle or gaming, updates, and rollback. Do not add MEDIUM or higher action tools until these pass. On 2026-12-26 the owner approved the LOW task tools as an exception.
+Not tested in that run: Windows, a real model, the Control UI, plugins, CPU/RAM use while idle or gaming, updates, and rollback. Do not add MEDIUM or higher action tools until these pass. On 2026-12-26 the owner approved the LOW task tools as an exception. Gaming Mode is the only MEDIUM action from chat, and it needs the card every time.
 
 ## Target: one window on PC, phone, and tablet
 

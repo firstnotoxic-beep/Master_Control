@@ -9,7 +9,7 @@ from core.alerts import AlertEngine, set_alert_setting
 from core.approval import create_approval
 from core.brief import build_brief
 from core.db import DEFAULT_DB_PATH, execute, fetch_all, init_db
-from core.modes import ModeConfigError, plan_mode
+from core.modes import ModeConfigError, request_mode
 from core.permissions import requires_approval, risk_for_action
 from core.reminders import (
     add_reminder,
@@ -17,7 +17,7 @@ from core.reminders import (
     parse_remind_at,
     waiting_reminders,
 )
-from core.tasks import add_task, complete_task, due_soon, parse_task, remove_task
+from core.tasks import add_task, complete_task, parse_task, remove_task
 
 
 def handle_command(
@@ -160,22 +160,12 @@ def handle_command(
         mode_name = lowered.split()[0]
         action = f"{mode_name}_mode"
         try:
-            plan = plan_mode(mode_name)
+            plan = request_mode(mode_name, db_path)
         except ModeConfigError as error:
             return {"ok": False, "action": action, "message": str(error)}
-        if mode_name == "gaming":
-            plan["due_soon"] = due_soon(datetime.now(), db_path=db_path)
-        details = json.dumps(plan, ensure_ascii=False)
-        approval_id = create_approval(action, details, risk_for_action(action).value, db_path)
-        plan["approval_id"] = approval_id
-        execute(
-            "UPDATE action_log SET details = ? WHERE id = (SELECT action_log_id FROM approvals WHERE id = ?)",
-            (json.dumps(plan, ensure_ascii=False), approval_id),
-            db_path,
-        )
         result.update(
             action=action,
-            approval_id=approval_id,
+            approval_id=plan["approval_id"],
             plan=plan,
             message="สร้าง dry-run plan และคำขออนุมัติแล้ว",
         )

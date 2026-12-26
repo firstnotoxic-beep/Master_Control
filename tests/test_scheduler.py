@@ -5,17 +5,18 @@ from threading import Event
 import pytest
 
 from core import scheduler
+from core.scheduler_lock import is_scheduler_running
 
 
 def test_only_one_scheduler_runs_per_database(tmp_path):
     db = tmp_path / "db.sqlite"
-    assert scheduler.is_scheduler_running(db) is False
+    assert is_scheduler_running(db) is False
     with scheduler.scheduler_lock(db):
-        assert scheduler.is_scheduler_running(db) is True
+        assert is_scheduler_running(db) is True
         with pytest.raises(scheduler.SchedulerAlreadyRunning):
             scheduler.run_scheduler(db)
-        assert scheduler.is_scheduler_running(tmp_path / "other.sqlite") is False
-    assert scheduler.is_scheduler_running(db) is False
+        assert is_scheduler_running(tmp_path / "other.sqlite") is False
+    assert is_scheduler_running(db) is False
 
 
 def test_a_failed_check_does_not_stop_later_reminders(tmp_path, monkeypatch):

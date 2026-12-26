@@ -101,8 +101,17 @@ This is item 1 of the delivery order. It was tested with mocks. The real schedul
 - Fixed: the scheduler stopped completely if `config/alerts.toml` had no `[deadline]` section. A brief over 2,000 characters was refused by Discord; it is now shortened. Names in a notice can no longer ping people in Discord.
 
 - [ ] Fill in `DISCORD_WEBHOOK_URL`, `TELEGRAM_BOT_TOKEN`, and `TELEGRAM_CHAT_ID` in `.env`, run `python -m core.notify`, and confirm both messages reach the phone.
-- [ ] Set a reminder two minutes ahead from chat; confirm it arrives once in Discord and Windows.
+- [x] Set a reminder a few minutes ahead through the real bot; it arrived in Windows once, 21 seconds after its time. Verified 2026-12-27 on the owner's PC through the local Gateway, not Telegram.
+- [ ] Confirm the same in Discord.
 - [ ] Set a reminder, turn the PC off past its time, and confirm the late notice after sign-in.
+
+## Gaming Mode from chat (UNVERIFIED on Windows)
+
+This is item 2 of the delivery order. Design and setup: [OPENCLAW.md](OPENCLAW.md).
+
+It was tested with mocks, and once on Linux with a real OpenClaw 2026.11.34 Gateway, its web chat, a scripted model, and a harmless test program. Deny left the program open. Allow closed it through the scheduler. A run with no screen to show the card was refused and its request cancelled. Stopping OpenClaw itself was not part of that run.
+
+- [ ] Ask for Gaming Mode in Telegram; confirm that the card lists the programs, Allow closes only those, and the dashboard restores them.
 
 ## Classroom and morning brief, round 3 (UNVERIFIED on Windows)
 
@@ -179,7 +188,7 @@ Owner-PC check, 2026-12-25, OpenClaw 2026.9.8 (installed earlier through npm, wi
 - All actions must follow: validate -> permission -> approval (when required) -> execute -> verify -> log. LLMs and Agents do not grant permissions or approve actions.
 - **Skills (current implementation):** Skills are local Python extensions running in the same process as MasterControl. They are not an OS sandbox; capability declarations are permission metadata, not isolation. Skills remain opt-in. The Hybrid model (Markdown-only Instruction Skills and Markdown + TOML + Python Action Skills) is planned for Phase 4.6; it is not implemented yet. SKILL.md must never grant permissions or bypass the existing Security Core.
 - **Phase 5 AI groundwork (PR #33 merged; CI verified):** the repository now has an AI Provider protocol, deterministic MockProvider, configuration-only stubs for Groq/Gemini/GitHub Models, ProviderRouter, strict Pydantic ActionProposal validation, Core-owned Skill proposal submission, and default private-field redaction. The provider stubs do not make API/network requests. Live provider clients, Budget Manager, completed L0–L3 routing, and AI Debate remain unimplemented. Provider terms, support, and quotas must be checked when implementation begins. Local LLM is not the default; any local option remains optional and off during gaming.
-- **OpenClaw** is the first candidate for the daily interface and task routing, subject to the Phase 6 decision gate in the master plan (§6.3). The owner approved a read-only connector trial on 2026-12-25 and LOW task and reminder tools on 2026-12-26. Gaming Mode from chat, with an approval card every time, is agreed but not built. No other action tools are approved. MasterControl retains permission and execution authority.
+- **OpenClaw** is the first candidate for the daily interface and task routing, subject to the Phase 6 decision gate in the master plan (§6.3). The owner approved a read-only connector trial on 2026-12-25 and LOW task and reminder tools on 2026-12-26. Gaming Mode from chat, with an approval card every time, is built. No other action tools are approved. MasterControl retains permission and execution authority.
 - **Discord** is the owner's preferred channel for reminders, and later for chat and approvals through OpenClaw. Telegram is the backup. This replaces the separate Phase 7 bot. It is not the Agent Runtime. Existing notification checks in Phase 1 do not mean the planned command/approval bot is complete.
 - BIOS-based Auto-Boot was dropped. Morning SITREP belongs to the planned Proactive Intelligence work in Phase 8; it is not recorded here as a completed feature.
 - Gaming Lock, Gaming Mode 2.0, and Auto-Wingman were consolidated into the existing Mode Engine. Do not add any control of fans/MSI Center or interaction with game/anti-cheat processes.
@@ -203,7 +212,7 @@ Owner-PC check, 2026-12-25, OpenClaw 2026.9.8 (installed earlier through npm, wi
 
 ### Delivery order (owner decisions, 2026-12-26)
 
-Phase numbers track historical scope only. The owner develops this project continuously, one real problem at a time, so the phases do not all have to be built. [Master plan §1.1](THE_GRID_MASTER_PLAN.md) holds the details. Item 1 is built and waits for owner-PC checks. The others are not started:
+Phase numbers track historical scope only. The owner develops this project continuously, one real problem at a time, so the phases do not all have to be built. [Master plan §1.1](THE_GRID_MASTER_PLAN.md) holds the details. Items 1 and 2 are built and wait for owner-PC checks. The others are not started:
 
 1. Reminders: separate deadlines from one-time reminders. Send to Discord, and to Telegram only when Discord fails. Send late reminders when the PC starts.
 2. Gaming Mode from chat, with an approval card every time.

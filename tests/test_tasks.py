@@ -59,6 +59,6 @@ def test_gaming_request_stores_tasks_that_are_due(tmp_path, monkeypatch):
     db = tmp_path / "db.sqlite"
     init_db(db)
     add_task("ส่งรายงาน", (datetime.now() + timedelta(hours=3)).isoformat(), db)
-    monkeypatch.setattr("core.commands.plan_mode", lambda _name: {"mode": "gaming", "close": []})
+    monkeypatch.setattr("core.modes.plan_mode", lambda _name: {"mode": "gaming", "close": []})
     assert handle_command("gaming mode", db)["plan"]["due_soon"][0]["description"] == "ส่งรายงาน"
     assert "ส่งรายงาน" in fetch_one("SELECT details FROM action_log", db_path=db)["details"]

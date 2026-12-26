@@ -3,55 +3,20 @@ from __future__ import annotations
 
 import argparse
 import logging
-import os
 import sqlite3
 import sys
-from collections.abc import Iterator
-from contextlib import contextmanager
 from pathlib import Path
 from threading import Event
 
 from core.alerts import AlertEngine
+from core.chat_mode import run_approved
 from core.classroom import sync_if_due
 from core.db import DEFAULT_DB_PATH
 from core.message_watch import poll
 from core.notify import retry_waiting
+from core.scheduler_lock import SchedulerAlreadyRunning, scheduler_lock
 
 LOGGER = logging.getLogger(__name__)
-
-
-class SchedulerAlreadyRunning(RuntimeError):
-    """Another scheduler already serves this database."""
-
-
-@contextmanager
-def scheduler_lock(db_path: str | Path) -> Iterator[None]:
-    """Hold a file lock that the OS releases even after a crash."""
-    path = Path(f"{db_path}.scheduler.lock")
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("a+b") as lock_file:
-        try:
-            if os.name == "nt":
-                import msvcrt
-
-                lock_file.seek(0)
-                msvcrt.locking(lock_file.fileno(), msvcrt.LK_NBLCK, 1)
-            else:
-                import fcntl
-
-                fcntl.flock(lock_file, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except OSError as error:
-            raise SchedulerAlreadyRunning("ตัวเตือนทำงานอยู่แล้ว") from error
-        # Closing the file releases the lock on both systems.
-        yield
-
-
-def is_scheduler_running(db_path: str | Path = DEFAULT_DB_PATH) -> bool:
-    try:
-        with scheduler_lock(db_path):
-            return False
-    except SchedulerAlreadyRunning:
-        return True
 
 
 def run_scheduler(
@@ -63,6 +28,10 @@ def run_scheduler(
     with scheduler_lock(db_path):
         engine = AlertEngine(db_path)
         while not event.is_set():
+            try:
+                run_approved(db_path)
+            except (OSError, ValueError, sqlite3.Error):
+                LOGGER.exception("Approved Gaming Mode was not applied")
             try:
                 # First, so that reminders use fresh deadlines.
                 sync_if_due(db_path)
