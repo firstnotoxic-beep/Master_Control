@@ -121,11 +121,13 @@ This is item 3 of the delivery order. `scripts/connect_discord.py` and [DISCORD.
 
 - [ ] The owner creates the bot and runs the script. Then confirm `/todo`, one Deny, and one Allow in a Discord direct message, and that Telegram still works.
 
-## Asking another AI (UNVERIFIED on Windows)
+## Asking another AI (GPT answered on the PC; chat card UNVERIFIED on Windows)
 
 This is item 4 of the delivery order. Rules and limits: [OPENCLAW.md](OPENCLAW.md). The database is now schema v7.
 
 It was tested with mocks, and once on Linux with the real OpenClaw web chat and the real Codex CLI 0.172.0 against a fake OpenAI server: Deny sent nothing, and Allow sent exactly the message on the card. The Claude and Gemini programs were only checked for tools against a fake server.
+
+On the owner's PC on 2026-12-27, 276 tests passed and 4 were skipped. Two real messages without private data went directly through `core/ai_cli.py` to GPT with the owner's ChatGPT login. GPT answered both, and the second answer used the first message. This did not go through the bot or its card. The tool and the bot's rules are installed, and OpenClaw reports the plugin as enabled.
 
 - [ ] Fill in `AI_PRIVATE_WORDS` in `.env`.
 - [ ] Ask GPT something through the bot; confirm the card, the answer, and that a second message in the same chat needs no card.
