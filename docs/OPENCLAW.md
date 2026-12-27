@@ -1,7 +1,7 @@
 <!-- วิธีต่อ OpenClaw กับ MasterControl ให้อ่านข้อมูล จัดการงาน และตั้งเตือน -->
 # OpenClaw integration (trial)
 
-OpenClaw is the chat window. MasterControl keeps its own permissions, approvals, and audit log. The owner approves MasterControl requests in its dashboard, except Gaming Mode, which can also be allowed on a chat card. OpenClaw's own `run_command` is approved in Telegram, outside MasterControl.
+OpenClaw is the chat window. MasterControl keeps its own permissions, approvals, and audit log. The owner approves MasterControl requests in its dashboard, except Gaming Mode and questions to other AIs, which use a chat card. OpenClaw's own `run_command` is approved in Telegram, outside MasterControl.
 
 ## What OpenClaw can do
 
@@ -108,7 +108,7 @@ The plugin in `openclaw_plugin/` adds one tool, `gaming_mode`. It takes no input
 
 The request is refused if the scheduler is not running, if nothing would close, or if the list does not fit on the card. An approval older than five minutes is not used, for example after the PC slept. The program names are not sent to the model.
 
-To install it, merge this into `openclaw.json`, add `gaming_mode` to `gatewayPolicy.allow` and `alsoAllow`, and restart the Gateway:
+To install it, merge this into `openclaw.json`, add `gaming_mode` and `ask_ai` to `gatewayPolicy.allow` and `alsoAllow`, add `mastercontrol-gaming` to `plugins.allow` if that list exists, and restart the Gateway:
 
 ```json
 "plugins": {
@@ -121,6 +121,21 @@ To install it, merge this into `openclaw.json`, add `gaming_mode` to `gatewayPol
 
 `root` is required because OpenClaw runs plugins from a temporary copy.
 
+### Ask another AI
+
+The same plugin adds `ask_ai`. It sends text to GPT, Claude, or Gemini through that company's own command-line program and the owner's existing login. It does not click in a chat window.
+
+- One card covers one chat with one AI, for at most 10 messages or 30 minutes. The card shows the whole first message. Continuing later needs a new card.
+- The bot can continue only chats that it started. It never lists or opens the owner's other chats.
+- The first message starts with `[MasterControl]` and introduces the bot. No file can be attached.
+- Every message and answer is stored in the database and sent to the owner's phone channel, when one is set up. The bot is also told to show both in the chat.
+- Messages that contain an email address, a long number, a user folder path, a key, or a word from `AI_PRIVATE_WORDS` in `.env` are refused. This is a filter, not a guarantee: put real names and the school there.
+- The other AI gets no tools. This was checked with the real programs against a fake server: Codex CLI 0.172.0 offers its model only a way to ask a question back, and Claude Code and Gemini CLI offer nothing.
+- API keys are removed from the program's environment, and GPT is refused unless Codex is logged in with ChatGPT. This keeps the use inside the owner's plan. It still uses that plan's quota.
+- Gemini also sees the Windows account name, because its program names a folder inside the user's home. The card says so.
+
+GPT needs Codex CLI with a ChatGPT login. Claude and Gemini need their programs installed and logged in by the owner. Check plan and cost first. Program updates can change these options, so repeat the tool check after a large update.
+
 ## Decision gate (master plan §6.3): PARTIAL
 
 Tested on 2026-12-25 with OpenClaw 2026.12.20 on Linux, sample data, and a scripted fake model:
@@ -131,11 +146,11 @@ Tested on 2026-12-25 with OpenClaw 2026.12.20 on Linux, sample data, and a scrip
 | Model calls `exec` | **Command ran without a prompt** | Blocked |
 | Model calls `exec` through `dispatch_action` | Not tested | Blocked |
 
-Not tested in that run: Windows, a real model, the Control UI, plugins, CPU/RAM use while idle or gaming, updates, and rollback. Do not add MEDIUM or higher action tools until these pass. On 2026-12-26 the owner approved the LOW task tools as an exception. Gaming Mode is the only MEDIUM action from chat, and it needs the card every time.
+Not tested in that run: Windows, a real model, the Control UI, plugins, CPU/RAM use while idle or gaming, updates, and rollback. Do not add MEDIUM or higher action tools until these pass. On 2026-12-26 the owner approved the LOW task tools as an exception. Gaming Mode and `ask_ai` are the only MEDIUM actions from chat. Gaming Mode needs a card every time, and `ask_ai` needs one per chat session.
 
 ## Target: one window on PC, phone, and tablet
 
-The owner wants OpenClaw to be the daily window on every device, including approvals. Telegram is used now. Discord becomes the main channel later, with Telegram as the backup; see [master plan §1.1](THE_GRID_MASTER_PLAN.md). MasterControl stays in the background, and its dashboard is the fallback.
+The owner wants OpenClaw to be the daily window on every device, including approvals. Telegram is used now. Discord becomes the main channel after the owner creates a bot and runs `scripts/connect_discord.py`; see [DISCORD.md](DISCORD.md). Telegram stays as the backup. MasterControl stays in the background, and its dashboard is the fallback.
 
 An approval prototype was tested on 2026-12-25 with the same OpenClaw version, a fake tool, and a fake model. It is not in this repository.
 

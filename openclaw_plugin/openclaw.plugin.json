@@ -1,9 +1,9 @@
 {
   "id": "mastercontrol-gaming",
-  "name": "MasterControl Gaming Mode",
-  "description": "Asks for Gaming Mode from chat. The owner must allow the listed programs every time.",
+  "name": "MasterControl Actions",
+  "description": "Gaming Mode and questions to other AIs, each after the owner allows a card.",
   "activation": { "onStartup": true },
-  "contracts": { "tools": ["gaming_mode"] },
+  "contracts": { "tools": ["gaming_mode", "ask_ai"] },
   "configSchema": {
     "type": "object",
     "additionalProperties": false,

@@ -42,6 +42,13 @@ def send_notification(
     return results
 
 
+def send_to_phone(title: str, message: str, db_path: str | Path = DEFAULT_DB_PATH) -> bool:
+    """Send to Discord or Telegram without a Windows popup. True if one accepted it."""
+    results: dict[str, str] = {}
+    _send_to_phone(title, message, NotificationLevel.NORMAL, db_path, results)
+    return "sent" in results.values()
+
+
 def _send_to_phone(
     title: str,
     message: str,
