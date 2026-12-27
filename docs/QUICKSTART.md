@@ -21,7 +21,7 @@ python -c "from core.db import init_db; init_db()"
 python -m streamlit run app/dashboard.py
 ```
 
-The database is `data/mastercontrol.db` (schema v6). The dashboard has four pages: วันนี้ (commands, tasks, alerts), เครื่อง (telemetry and modes), อนุมัติ (pending approvals), and ระบบ (Skills, config backups, and history).
+The database is `data/mastercontrol.db` (schema v7). The dashboard has four pages: วันนี้ (commands, tasks, alerts), เครื่อง (telemetry and modes), อนุมัติ (pending approvals), and ระบบ (Skills, config backups, and history).
 
 Open a second PowerShell window for reminders, and keep it open:
 

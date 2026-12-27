@@ -13,6 +13,7 @@ ACTION_RISK: dict[str, RiskLevel] = {
     "status": RiskLevel.SAFE, "help": RiskLevel.SAFE,
     "add_task": RiskLevel.LOW, "done_task": RiskLevel.LOW, "remove_task": RiskLevel.LOW,
     "add_reminder": RiskLevel.LOW, "cancel_reminder": RiskLevel.LOW, "list_reminders": RiskLevel.SAFE,
+    "ask_ai": RiskLevel.MEDIUM,
     "list_tasks": RiskLevel.SAFE, "brief": RiskLevel.SAFE,
     "test_medium": RiskLevel.MEDIUM, "gaming_mode": RiskLevel.MEDIUM,
     "focus_mode": RiskLevel.MEDIUM, "restore_mode": RiskLevel.MEDIUM,

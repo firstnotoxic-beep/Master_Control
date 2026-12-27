@@ -5,7 +5,7 @@ import sqlite3
 from pathlib import Path
 from typing import Any
 
-SCHEMA_VERSION = 6
+SCHEMA_VERSION = 7
 DEFAULT_DB_PATH = Path("data/mastercontrol.db")
 
 
@@ -198,6 +198,34 @@ def init_db(db_path: str | Path = DEFAULT_DB_PATH) -> None:
             )
             connection.execute(
                 "UPDATE settings SET value = '6' WHERE key = 'schema_version'"
+            )
+        if current_version < 7:
+            connection.execute(
+                """
+                CREATE TABLE IF NOT EXISTS ai_sessions (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    provider TEXT NOT NULL,
+                    topic TEXT NOT NULL,
+                    chat_id TEXT,
+                    messages_sent INTEGER NOT NULL DEFAULT 0,
+                    approved_at TEXT NOT NULL,
+                    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+                )
+                """
+            )
+            connection.execute(
+                """
+                CREATE TABLE IF NOT EXISTS ai_messages (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    session_id INTEGER NOT NULL REFERENCES ai_sessions(id),
+                    kind TEXT NOT NULL,
+                    text TEXT NOT NULL,
+                    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+                )
+                """
+            )
+            connection.execute(
+                "UPDATE settings SET value = '7' WHERE key = 'schema_version'"
             )
 
 

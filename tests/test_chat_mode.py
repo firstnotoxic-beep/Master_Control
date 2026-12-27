@@ -129,8 +129,8 @@ cp.execFile = (_file, args, _options, done) => {
   calls.push(args.slice(2).join(' '));
   done(null, JSON.stringify(failPlan ? {error: 'no'} : args[2] === 'plan' ? {approval_id: 7, card: 'LIST'} : {ok: true}));
 };
-let tool, hook;
-require(process.argv[1]).register({ pluginConfig: { root: '.' }, registerTool: (t) => { tool = t; }, on: (_n, h) => { hook = h; } });
+let tool; const hooks = []; const hook = async (e) => { for (const h of hooks) { const r = await h(e); if (r) return r; } };
+require(process.argv[1]).register({ pluginConfig: { root: '.' }, registerTool: (t) => { if (t.name === 'gaming_mode') tool = t; }, on: (_n, h) => hooks.push(h) });
 (async () => {
   const event = (id) => ({ toolName: 'gaming_mode', toolCallId: id });
   const text = async (id) => (await tool.execute(id)).content[0].text;

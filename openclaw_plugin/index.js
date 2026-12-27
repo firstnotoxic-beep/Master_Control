@@ -1,44 +1,17 @@
-// ปลั๊กอิน OpenClaw: ขอเปิด Gaming Mode จากแชต โดยเจ้าของต้องกด Allow บนการ์ดทุกครั้ง
+// ปลั๊กอิน OpenClaw: ขอเปิด Gaming Mode และขอถาม AI ตัวอื่น โดยเจ้าของต้องกด Allow บนการ์ด
 'use strict';
-const { execFile } = require('node:child_process');
-const path = require('node:path');
+const registerAskAi = require('./ask_ai.js');
+const { runCore, textResult } = require('./core.js');
 
 const TOOL = 'gaming_mode';
 
-function defaultPython(root) {
-  return process.platform === 'win32'
-    ? path.join(root, '.venv', 'Scripts', 'python.exe')
-    : path.join(root, '.venv', 'bin', 'python');
-}
-
-/**
- * Run core.chat_mode with fixed arguments. Its answer is one line of JSON.
- * The folder comes from the config because OpenClaw runs plugins from a temporary copy.
- */
 function chatMode(config, ...args) {
-  const extra = config.db ? ['--db', config.db] : [];
-  return new Promise((resolve, reject) => {
-    if (!config.root) throw new Error('set "root" in the plugin config');
-    execFile(
-      config.python || defaultPython(config.root),
-      ['-m', 'core.chat_mode', ...args, ...extra],
-      { cwd: config.root, windowsHide: true, timeout: 30000 },
-      (error, stdout) => {
-        try {
-          const answer = JSON.parse(stdout);
-          if (answer.error) reject(new Error(answer.error));
-          else resolve(answer);
-        } catch {
-          reject(new Error('MasterControl did not answer'));
-        }
-      },
-    );
-  });
+  return runCore(config, 'core.chat_mode', args, undefined, 30000);
 }
 
 module.exports = {
   id: 'mastercontrol-gaming',
-  name: 'MasterControl Gaming Mode',
+  name: 'MasterControl Actions',
   register(api) {
     const config = api.pluginConfig || {};
     // Tool calls that the owner allowed on the card. Each one works once.
@@ -66,7 +39,7 @@ module.exports = {
             text = `Gaming Mode did not start: ${error.message}`;
           }
         }
-        return { content: [{ type: 'text', text }], details: {} };
+        return textResult(text);
       },
     });
 
@@ -100,5 +73,7 @@ module.exports = {
       },
       { priority: 900 },
     );
+
+    api.on('before_tool_call', registerAskAi(api, config), { priority: 900 });
   },
 };
