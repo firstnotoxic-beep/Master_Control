@@ -87,7 +87,7 @@ def test_mode_is_requested_then_runs_only_after_approval(app, monkeypatch):
         calls.append(approved)
         return {"ok": True, "results": [{"name": "Notepad.exe", "status": "still running"}]}
 
-    monkeypatch.setattr("core.commands.plan_mode", lambda _name: dict(plan))
+    monkeypatch.setattr("core.modes.plan_mode", lambda _name: dict(plan))
     monkeypatch.setattr(ui, "apply_mode", fake_apply)
     open_page(app, "machine")
     click(app, "โหมดเล่นเกม")

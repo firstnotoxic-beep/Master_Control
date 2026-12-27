@@ -1,0 +1,9 @@
+{
+  "name": "openclaw-mastercontrol-gaming",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Local OpenClaw plugin for MasterControl Gaming Mode.",
+  "type": "commonjs",
+  "main": "index.js",
+  "openclaw": { "extensions": ["./index.js"] }
+}

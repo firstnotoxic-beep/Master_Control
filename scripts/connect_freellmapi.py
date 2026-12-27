@@ -1,7 +1,7 @@
 # ต่อบอต OpenClaw กับ FreeLLMAPI ในเครื่อง โดยเจ้าของพิมพ์คีย์เองและคีย์ไม่ถูกแสดง
 """Point OpenClaw at a FreeLLMAPI service on this PC.
 
-Run with: python scripts/connect_freellmapi.py [--port 3001]
+Run with: python scripts/connect_freellmapi.py [--port 31415]
 """
 from __future__ import annotations
 
@@ -133,7 +133,7 @@ def connect(command: str, port: int, key: str, config_path: Path) -> str:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Connect OpenClaw to FreeLLMAPI on this PC")
-    parser.add_argument("--port", type=int, default=3001)
+    parser.add_argument("--port", type=int, default=31415)
     port = parser.parse_args().port
     command = shutil.which("openclaw")
     if not command:

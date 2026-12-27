@@ -1,0 +1,13 @@
+{
+  "id": "mastercontrol-gaming",
+  "name": "MasterControl Gaming Mode",
+  "description": "Asks for Gaming Mode from chat. The owner must allow the listed programs every time.",
+  "activation": { "onStartup": true },
+  "contracts": { "tools": ["gaming_mode"] },
+  "configSchema": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["root"],
+    "properties": { "root": { "type": "string" }, "python": { "type": "string" }, "db": { "type": "string" } }
+  }
+}

@@ -5,12 +5,13 @@ import fnmatch
 import json
 import logging
 import subprocess
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
 import psutil
 
-from core.approval import claim_approval
+from core.approval import claim_approval, create_approval
 from core.db import DEFAULT_DB_PATH, execute, fetch_one, init_db
 from core.openclaw_service import (
     DEFAULT_PORT,
@@ -19,6 +20,7 @@ from core.openclaw_service import (
     stop_gateway,
 )
 from core.permissions import risk_for_action
+from core.tasks import due_soon
 
 LOGGER = logging.getLogger(__name__)
 DEFAULT_CONFIG_PATH = Path("config/modes.toml")
@@ -197,6 +199,26 @@ def plan_mode(
         "estimated_ram_freed_mb": round(sum(item["ram_mb"] for item in candidates), 2),
         "dry_run": True,
     }
+
+
+def request_mode(
+    mode_name: str, db_path: str | Path = DEFAULT_DB_PATH, requested_by: str = "user"
+) -> dict[str, Any]:
+    """Plan a mode and save it as a pending approval. Nothing closes yet."""
+    plan = plan_mode(mode_name)
+    if mode_name == "gaming":
+        plan["due_soon"] = due_soon(datetime.now(), db_path=db_path)
+    action = f"{mode_name}_mode"
+    details = json.dumps(plan, ensure_ascii=False)
+    plan["approval_id"] = create_approval(
+        action, details, risk_for_action(action).value, db_path, requested_by
+    )
+    execute(
+        "UPDATE action_log SET details = ? WHERE id = (SELECT action_log_id FROM approvals WHERE id = ?)",
+        (json.dumps(plan, ensure_ascii=False), plan["approval_id"]),
+        db_path,
+    )
+    return plan
 
 
 def _claim_plan(plan: dict[str, Any], db_path: str | Path) -> int | None:
