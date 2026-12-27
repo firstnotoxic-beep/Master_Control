@@ -105,15 +105,18 @@ This is item 1 of the delivery order. It was tested with mocks. The real schedul
 - [ ] Confirm the same in Discord.
 - [ ] Set a reminder, turn the PC off past its time, and confirm the late notice after sign-in.
 
-## Gaming Mode from chat (installed, UNVERIFIED on Windows)
+## Gaming Mode from chat (start VERIFIED on Windows, restore UNVERIFIED)
 
 This is item 2 of the delivery order. Design and setup: [OPENCLAW.md](OPENCLAW.md).
 
 It was tested with mocks, and once on Linux with a real OpenClaw 2026.11.34 Gateway, its web chat, a scripted model, and a harmless test program. Deny left the program open. Allow closed it through the scheduler. A run with no screen to show the card was refused and its request cancelled. Stopping OpenClaw itself was not part of that run.
 
-The plugin was installed on the owner's PC on 2026-12-27 and OpenClaw reports it as enabled. No request has been made there yet.
+The plugin was installed on the owner's PC on 2026-12-27 and OpenClaw reports it as enabled.
 
-- [ ] Ask for Gaming Mode in Telegram; confirm that the card lists the programs, Allow closes only those, and the dashboard restores them.
+VERIFIED the same day: the owner asked in Telegram and pressed Allow once. The approval was recorded at 14:14:34, and the scheduler stopped OpenClaw at 14:15:13. Port 18789 was no longer open afterwards. No program on the allowlist was open, so closing one from chat was not tested on the PC. The result reached the owner only as a Windows notice, because no phone channel is set up.
+
+- [ ] Restore from the dashboard and confirm that the bot answers again.
+- [ ] Repeat with an allowlisted program open; confirm that Allow closes only the programs on the card.
 
 ## Chat and approvals in Discord (prepared, NOT connected)
 
